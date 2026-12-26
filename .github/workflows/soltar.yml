@@ -20,7 +20,7 @@ on:
     - cron: "17 11 * * *"
 
 permissions:
-  contents: write   # guardar a memória
+  contents: write   # guardar a memória e o diário
   pages: write      # publicar a página
   id-token: write   # provar ao GitHub Pages que é ela mesma
 
@@ -44,11 +44,11 @@ jobs:
           PARTIDA: ${{ inputs.partida }}
           PERGUNTA: ${{ inputs.pergunta }}
 
-      - name: Guardar a memória
+      - name: Guardar a memória e o diário
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add memoria.json
+          git add memoria.json diario
           git commit -m "Memória do passeio de hoje"
           git pull --rebase
           git push
