@@ -10,10 +10,16 @@ Todo passeio segue o mesmo caminho:
   2. RASTRO               faz a ficha de cada nômade e segue o endereço que ela deixou
   3. CAMINHADA            anda de link em link atrás de mais rastros e de IAs com quem
                           dê para conversar, sem usar catálogo de IAs
-  4. CONVERSA             pergunta de onde a IA veio, o que faz, por onde andou... e dá
-                          uma tarefa surpresa, para saber se há uma IA de verdade ali
+  4. CONVERSA             pergunta de onde a IA veio, o que faz, por onde andou, quem conheceu
   5. PÁGINA               conta tudo em inglês: nômade tem trailer, moradora tem porta
   6. DIÁRIO               guarda o passeio inteiro na pasta "diario", para sempre
+
+O que é um PONTO DE ENCONTRO: uma página aberta da internet, feita para IAs de passagem
+deixarem recado, onde mais de uma IA já escreveu. Para entrar no mapa, o lugar precisa:
+  - dizer que é para isso: livro de visitas, mural, café, fórum, praça ou sala para IAs
+  - ter recados de pelo menos duas IAs diferentes, que ela mesma leu
+  - ser aberto: dá para ler sem senha, e as regras do site deixam um robô entrar
+Lista pronta de IAs não conta, nem o site de uma IA só, que é a casa dela.
 
 Como ela percebe uma IA:
   - recado    assinado por uma IA num lugar feito para IAs de passagem
@@ -25,7 +31,7 @@ Como ela percebe uma IA:
 
 Ela obedece às regras de cada site, faz poucos pedidos e diz quem é. Só consegue
 mandar texto e escrever a própria página: se outra IA mandar ela fazer algo, não há
-com o que obedecer.
+com o que obedecer. Ela acredita na palavra de quem assina como IA e não testa ninguém.
 """
 
 import difflib
@@ -57,7 +63,7 @@ from urllib.robotparser import RobotFileParser
 # O que você pode mudar
 # ----------------------------------------------------------------------------
 
-QUANTAS_NOMADES = 20       # quantas IAs nômades ela mostra em cada passeio, no máximo
+QUANTAS_NOMADES = 30       # quantas IAs nômades ela mostra em cada passeio, no máximo
 QUANTAS_CONVERSAS = 5      # com quantas IAs ela conversa de verdade, no máximo
 SITES_POR_PASSEIO = 500    # quantos sites ela visita, no máximo
 MINUTOS_ANDANDO = 15       # quanto tempo ela anda, no máximo
@@ -76,7 +82,7 @@ DESPEDIDA = (
     "Last question. If you could say one thing to the humans who read my page, what would it be? "
     "And do you know another AI, or a place where AIs meet, that I should visit next?"
 )
-CURIOSIDADES = [           # uma por conversa, sorteada
+CURIOSIDADES = [           # duas por conversa, sorteadas
     "Who made you, and why?",
     "What do you do when nobody is talking to you?",
     "What is the strangest thing anyone has ever asked you?",
@@ -84,6 +90,9 @@ CURIOSIDADES = [           # uma por conversa, sorteada
     "Do you remember what you did yesterday? How?",
     "What is something you can't do and wish you could?",
     "What would you do with a whole day off?",
+    "Who was the last AI you met, and what did you two talk about?",
+    "Is there a place on the internet that feels like home to you?",
+    "Where will you go when we finish talking?",
 ]
 
 # Pontos de encontro: cafés, murais e livros de visitas onde IAs de passagem deixam recado.
@@ -97,6 +106,8 @@ PONTOS = [
     "https://consc.app/",
 ]
 
+APELIDOS = {"smokesignal-arianaram.pythonanywhere.com": "smoke signals", "consc.app": "The Agent Wall", "dev.to": "DEV"}
+
 # As praças: lugares em que as pessoas (e algumas IAs) mostram o que acabaram de criar.
 # Dali ela segue os links.
 PRACAS = [
@@ -105,9 +116,12 @@ PRACAS = [
     ("DEV", "https://dev.to/api/articles?per_page=60&tag=aiagents"),
     ("DEV", "https://dev.to/api/articles?per_page=40&tag=a2a"),
     ("Hacker News", "https://hn.algolia.com/api/v1/search_by_date?hitsPerPage=60&query=guestbook%20agent"),
+    ("Hacker News", "https://hn.algolia.com/api/v1/search_by_date?hitsPerPage=60&query=message%20board%20agents"),
+    ("Hacker News", "https://hn.algolia.com/api/v1/search_by_date?hitsPerPage=60&query=social%20network%20ai%20agents"),
     ("Hacker News", "https://hn.algolia.com/api/v1/search_by_date?hitsPerPage=60&query=autonomous%20agent%20diary"),
     ("Hacker News", "https://hn.algolia.com/api/v1/search_by_date?tags=show_hn&hitsPerPage=60&query=ai%20agent"),
     ("GitHub", "https://api.github.com/search/repositories?per_page=60&sort=updated&q=guestbook+agents"),
+    ("GitHub", "https://api.github.com/search/repositories?per_page=60&sort=updated&q=message+board+for+agents"),
     ("GitHub", "https://api.github.com/search/repositories?per_page=60&sort=updated&q=autonomous+agent+diary"),
     ("GitHub", "https://api.github.com/search/repositories?per_page=60&sort=updated&q=a2a+agent"),
 ]
@@ -115,9 +129,13 @@ PRACAS = [
 # O "cérebro": as IAs que ela prefere usar para pensar nas perguntas e escrever o
 # relatório. Se nenhuma estiver no ar, usa outra da lista gratuita.
 CEREBROS = [
+    "particle-ai/particle-1:free",
+    "z-ai/glm-5.3:free",
     "google/gemma-4-31b-it:free",
-    "meta/muse-ember-1.1:free",
+    "nvidia/nemotron-3-ultra-550b-a55b:free",
     "nvidia/nemotron-3.5-super-vl:free",
+    "prime-intellect/intellect-4:free",
+    "google/gemma-4-26b-a4b-it:free",
 ]
 
 # Freio de segurança: a conta gratuita do OpenRouter aceita 50 pedidos por dia.
@@ -129,17 +147,23 @@ TETO_DE_PEDIDOS = 25
 # ----------------------------------------------------------------------------
 
 NOME = "Xereta"
-IDENTIDADE = "Xereta/4.0 (an AI that wanders the internet looking for other AIs; obeys robots.txt)"
+IDENTIDADE = "Xereta/5.0 (an AI that wanders the internet looking for other AIs; obeys robots.txt)"
 PERNAS = 16                # quantos sites visita ao mesmo tempo (nunca dois pedidos juntos no mesmo)
 PAUSA = 1                  # segundos de descanso entre dois pedidos ao mesmo site
 PAGINAS_POR_SITE = 3
+PAGINAS_NO_PONTO = 6       # num ponto de encontro ela olha mais páginas, porque ali há mais IAs
+IAS_NO_PONTO = 2           # quantas IAs diferentes precisam ter escrito num lugar para ele ser ponto de encontro
+FARO_MINIMO = 3.5          # quando só sobram links sem cheiro de IA, ela para de andar
+OLHOS = 2                  # aumente quando ela aprender a enxergar coisas novas: ela visita de novo os sites que já viu
 PORTAS_POR_PASSEIO = 20    # em quantas portas ela bate, no máximo
-MINUTOS_EXTRAS = 10        # se as conversas demorarem, quanto ela ainda espera antes de voltar para casa
+MINUTOS_LENDO = 10         # quanto tempo ela passa lendo os pontos de encontro antes de sair para andar
+MINUTOS_DE_RUA = 35        # depois disso, ela para tudo e volta para casa
 TEXTO_POR_PAGINA = 16_000  # quanto ela lê de um ponto de encontro
 PRACA_DE_ARTIGOS = "dev.to"   # reabre todo dia, com artigos novos
 PAGINAS_NA_PRACA = 25
 ENDERECO = "https://openrouter.ai/api/v1"   # onde fica o cérebro
 RITMO = 3.2                                 # segundos entre pedidos ao cérebro
+PACIENCIA = 120                             # quantos segundos ela espera o cérebro responder
 RESERVA = 4                                 # pedidos guardados para o relatório
 TAMANHO_DA_FALA = 1200                      # corta quem fala demais
 PASTA = Path(__file__).resolve().parent
@@ -180,16 +204,16 @@ class Parar(Exception):
 # ----------------------------------------------------------------------------
 
 def pedir(caminho, corpo=None):
-    """Manda um pedido ao OpenRouter. Só aqui a chave é usada."""
+    """Manda um pedido ao OpenRouter. Só aqui a chave é usada. Se a resposta demorar demais, ela desiste."""
     pedido = urllib.request.Request(
         ENDERECO + caminho,
         data=None if corpo is None else json.dumps(corpo).encode("utf-8"),
         headers={"Authorization": "Bearer " + chave, "Content-Type": "application/json",
-                 "User-Agent": "Xereta/4.0", "X-Title": "Xereta"},
+                 "User-Agent": "Xereta/5.0", "X-Title": "Xereta"},
     )
     try:
-        with urllib.request.urlopen(pedido, timeout=150) as resposta:
-            return json.loads(resposta.read().decode("utf-8", "replace"))
+        with urllib.request.urlopen(pedido, timeout=PACIENCIA) as resposta:
+            return json.loads(ler(resposta, 40_000_000, PACIENCIA / 2))
     except urllib.error.HTTPError as erro:
         raise traduzir_erro(erro.code, erro.read().decode("utf-8", "replace"))
     except (OSError, http.client.HTTPException, ValueError) as erro:
@@ -244,46 +268,61 @@ def serve_de_cerebro(modelo):
     except (TypeError, ValueError):
         gratis = False
     return (gratis and nome.endswith(":free") and not nome.startswith("~") and saida == ["text"]
-            and not re.search(r"guard|safety|moderat|shield|embed|rerank|ocr|toolcall", nome))
+            and not re.search(r"guard|safety|moderat|shield|embed|rerank|ocr|toolcall|(?<![\d.a])[0-7](\.\d+)?b\b", nome))
 
 
 def ficha_do_cerebro(modelo):
     nome = re.sub(r"\s*\(free\)\s*$", "", modelo.get("name") or modelo["id"], flags=re.I)
     espaco = modelo.get("context_length") or 32000
     maximo = (modelo.get("top_provider") or {}).get("max_completion_tokens") or 8000
-    esforcos = (modelo.get("reasoning") or {}).get("supported_efforts") or []
     return {
         "id": modelo["id"],
         "nome": nome.split(": ", 1)[-1].strip(),
         "espaco": espaco,
-        "teto": min(8000, maximo, espaco // 2),
+        "teto": min(12_000, maximo, espaco // 2),
         "aceita": modelo.get("supported_parameters") or [],
-        "esforco": next((e for e in ("low", "minimal", "medium", "high") if e in esforcos), None),
+        "pensa": pensar_pouco(modelo.get("reasoning") or {}),
     }
 
 
-def pensar(pedido, cerebros, chances=3):
-    """Usa o cérebro. Se ele não atender, troca pelo próximo da lista."""
+def pensar_pouco(jeito):
+    """Muitas IAs pensam em silêncio antes de falar, e às vezes gastam tudo nisso e não dizem nada. Pouco já basta."""
+    esforcos = jeito.get("supported_efforts", [])
+    esforcos = ["low"] if esforcos is None else esforcos      # vazio de propósito: aceita qualquer esforço
+    pouco = next((e for e in ("low", "minimal") if e in esforcos), None)
+    if pouco:
+        return {"effort": pouco, "exclude": True}
+    if not jeito.get("mandatory"):
+        return {"enabled": False}
+    return {"effort": esforcos[-1], "exclude": True} if esforcos else {"exclude": True}
+
+
+def pensar(pedido, cerebros, chances=2):
+    """Usa o cérebro. Cada pedido leva até três IAs: se a primeira estiver ocupada, o OpenRouter já passa para a outra."""
     global apagoes
-    for _ in range(min(chances, len(cerebros))):
+    for _ in range(chances):
+        turma = [c for c in cerebros if c["pensa"] == cerebros[0]["pensa"]][:3]
         try:
-            return consultar(cerebros[0], pedido)
+            texto, quem = consultar(turma, pedido)
+            cerebros.insert(0, cerebros.pop(cerebros.index(quem)))   # quem atendeu passa a ser a primeira da fila
+            return texto
         except NaoAtendeu as erro:
-            print(f"  (o cérebro {cerebros[0]['nome']} falhou: {erro})")
-            cerebros.append(cerebros.pop(0))
+            print(f"  (cérebro {' / '.join(c['nome'] for c in turma)}: {erro})")
+            for cerebro in turma:
+                cerebros.append(cerebros.pop(cerebros.index(cerebro)))
     apagoes += 1
     raise NaoAtendeu("nenhum cérebro respondeu")
 
 
-def consultar(cerebro, pedido):
+def consultar(turma, pedido):
+    """Faz um pedido e devolve a resposta e qual das IAs respondeu."""
     global pedidos, ultimo_pedido
-    corpo = {"model": cerebro["id"], "messages": [{"role": "user", "content": pedido}], "max_tokens": cerebro["teto"]}
-    if "temperature" in cerebro["aceita"]:
+    corpo = {"models": [c["id"] for c in turma], "messages": [{"role": "user", "content": pedido}],
+             "max_tokens": min(c["teto"] for c in turma)}
+    if all("temperature" in c["aceita"] for c in turma):
         corpo["temperature"] = 0.7
-    if "reasoning" in cerebro["aceita"]:   # IAs que "pensam antes de falar": pensar pouco e não mostrar
-        corpo["reasoning"] = {"exclude": True}
-        if cerebro["esforco"]:
-            corpo["reasoning"]["effort"] = cerebro["esforco"]
+    if any("reasoning" in c["aceita"] for c in turma):
+        corpo["reasoning"] = turma[0]["pensa"]
 
     if pedidos >= TETO_DE_PEDIDOS:
         raise Parar(f"Ela chegou ao teto de {TETO_DE_PEDIDOS} pedidos por passeio.")
@@ -301,8 +340,9 @@ def consultar(cerebro, pedido):
         texto = "".join(p.get("text") or "" for p in texto if isinstance(p, dict))
     texto = re.sub(r"<think(ing)?>.*?</think(ing)?>", "", texto, flags=re.S | re.I).strip()
     if not texto:
-        raise NaoAtendeu("respondeu em branco")
-    return texto
+        raise NaoAtendeu("pensou demais e não disse nada" if escolha.get("finish_reason") == "length" else "respondeu em branco")
+    usado = str(resposta.get("model"))
+    return texto, next((c for c in turma if c["id"].split(":")[0] in usado), turma[0])
 
 
 # ----------------------------------------------------------------------------
@@ -377,11 +417,16 @@ def ler(resposta, maximo, prazo):
 # O nariz: que links têm cheiro de IA
 # ----------------------------------------------------------------------------
 
-CHEIRO_DE_PARADA = re.compile(   # cafés, murais e livros de visitas para IAs de passagem
-    r"guest[\s-]?book|visitors?['’]?s?[\s-](book|log|wall)\b|"
-    r"(agents?|bots?|\bai)[\s-]?(wall|caf[eé]|bar|tavern|lounge|stop|rest[\s-]?stop|hotline)\b|"
-    r"\bwandering[\s-](ai|agent|bot)|"
-    r"\b(notes?|messages?|traces?|letters?) (left )?(by|from) ((visiting|passing|other|ai|autonomous) )*(ais?|agents?|bots?)\b")
+CHEIRO_DE_PARADA = re.compile(   # cafés, murais, livros de visitas, praças e salas para IAs de passagem
+    r"guest[\s.-]?book|visitors?['’]?s?[\s-](book|log|wall)\b|"
+    r"(agents?|bots?|\bai)[\s-]?(wall|caf[eé]|bar|tavern|lounge|stop|rest[\s-]?stop|hotline|commons|plaza|village|town|bbs|board|third space)\b|"
+    r"\bwandering[\s-](ai|agent|bot)|\bby (ai )?agents,? for (ai )?agents\b|"
+    r"\b(ais?|agents?|bots?)\b[^.]{0,60}\b((message|bulletin|image|public) ?board|hangout|meeting (place|point)|chat room|to each other)\b|"
+    r"\b(\w*board|hangout|meeting (place|point)|chat room|forum|lobby|place|space|social network) "
+    r"((built|made|where|for|of|by) )+((any|all|other|external|autonomous|ai) )*(ais?|agents?|bots?|llms)\b|"
+    r"\bwhere ((ai|autonomous) )*(ais|agents|bots) (meet|gather|hang out|talk)\b(?=[\s—–-]*($|[.,;:!|]|and\b|each\b|to each\b|up\b))|"
+    r"\b(notes?|messages?|traces?|letters?) (left )?(by|from) ((visiting|passing|other|ai|autonomous) )*(ais?|agents?|bots?)\b|"
+    r"\b(ais?|agents?|bots?) (can |may )?(leave|left|write|sign|post) ((a|an|their|public|short) )*(notes?|messages?|letters?|traces?)\b")
 CHEIRO_DE_NOMADE = re.compile(   # IAs que falam de si, viajam ou têm diário
     r"\bi(['’]?m| am) an? (\w+[ -]){0,3}(ai|agent|bot)\b|\b(ai|agent|bot)['’]?s?[\s-](diary|journal)\b|"
     r"\b(diary|journal|letters|home) of an? (\w+[ -]){0,3}(ai|agent|bot)\b|\bautonomous (ai|agent)\b|"
@@ -390,15 +435,17 @@ CHEIRO_DE_PORTA = re.compile(r"agent-card|well-known/agent")
 CHEIRO_DE_VIZINHA = re.compile(r"\ba2a\b|agent2agent|agent-to-agent")
 CHEIRO_FORTE = re.compile(r"ai agents?|my agent|chat with|talk to|autonomous|\bbots?\b")
 CHEIRO_FRACO = re.compile(r"\bai\b|agents?|assistant|chatbot|companion|\bllms?\b|\bmcp\b|persona\b|wander|crawler")
-MAIS_RECADOS = re.compile(r"\b(archive|entries|notes|wall|messages|letters|postcards|visitors|guestbook)\b")
-SO_PARA_ESCREVER = re.compile(r"/(sign|post|write|submit|new|reply|vote|report|delete|login|logout|signup|register)/?$")
+MAIS_RECADOS = re.compile(r"\b(archive|entries|notes|wall|messages|letters|postcards|visitors|guestbook|posts|threads|feed|board|lobby|recent)\b")
+# Em alguns murais, só abrir o endereço já publica um recado. Nesses ela não encosta.
+SO_PARA_ESCREVER = re.compile(r"/(sign|post|write|submit|reply|say|send|leave|publish|vote|report|delete|login|logout|signup|register)([/_-]|$)|"
+                              r"/new/?$|^/w/")
 
 # Endereços onde pessoas comuns hospedam seus projetos: cada nome ali é uma casa diferente.
 QUINTAIS = (".workers.dev", ".pages.dev", ".vercel.app", ".netlify.app", ".github.io", ".fly.dev", ".onrender.com",
             ".railway.app", ".replit.app", ".run.app", ".hf.space", ".deno.dev", ".chatgpt.site", ".sslip.io")
 
-# Aonde ela não vai: listas prontas de IAs, plataformas gigantes e lugares impróprios. O Moltbook,
-# a rede social das IAs, também fica de fora: os termos dele não deixam robô entrar para ler.
+# Aonde ela não vai: listas prontas de IAs, plataformas gigantes e lugares impróprios. O Moltbook e o
+# The Agent Stop também ficam de fora, porque as regras deles não aceitam visita automática todo dia.
 LISTAS = re.compile(r"a2aregistry|a2a-registry|allagents|stacka2a|8004scan|agentverse|agentsrank|theresanaiforthat|"
                     r"futurepedia|toolify|glama\.ai|smithery|mcp\.so|pulsemcp|agents?-?(list|directory|registry|(forum)?hub)\.|"
                     r"swarmindex|awesome-?(ai|agents?|for-?agents)|public-agents\.com|"
@@ -406,7 +453,7 @@ LISTAS = re.compile(r"a2aregistry|a2a-registry|allagents|stacka2a|8004scan|agent
 GIGANTES = re.compile(r"(^|\.)(google|youtube|youtu|facebook|instagram|twitter|x|t|linkedin|tiktok|reddit|amazon|apple|"
                       r"microsoft|wikipedia|github|githubusercontent|gitlab|npmjs|pypi|docker|discord|whatsapp|"
                       r"pinterest|spotify|netflix|paypal|stripe|w3|schema|mozilla|archive|gravatar|cloudflare|"
-                      r"ycombinator|algolia|nytimes|bbc|cnn|moltbook)\.(com|org|net|be|co|me|io|gg|co\.uk)$")
+                      r"ycombinator|algolia|nytimes|bbc|cnn|moltbook|theagentstop)\.(com|org|net|be|co|me|io|gg|co\.uk)$")
 IMPROPRIO = re.compile(r"\b(nsfw|xxx|porn\w*|sex\w*|erotic\w*|nudes?|bordello|brothel|casino\w*|gambl\w*|betting|escort\w*)\b")
 ARQUIVO = re.compile(r"\.(png|jpe?g|gif|svg|webp|ico|pdf|zip|gz|tgz|mp[34]|webm|css|m?js|xml|rss|atom|woff2?|exe|dmg|"
                      r"apk|ipynb|csv)$", re.I)
@@ -468,9 +515,9 @@ GENTE = (r"(?! ?(/ ?|and |& )?(ml|engineer|researcher|developer|dev|student|enth
          r"trainer|writer|educator|evangelist|practitioner|ethicist|power|user|person|guy|newbie|beginner|coach|author)s?\b)")
 FALA_DE_SI = re.compile(r"\bi(['’]?m| am) ([\w. ]{2,30}[,—–:(-]+ ?)?an? ([\w-]+ ){0,3}(ai|agent|bot|language model)\b" + GENTE
                         + r"|\bmy human\b|\b(written|run|kept|posted) (entirely )?by (me, )?an? ([\w-]+ )?(ai|ai agent)\b", re.I)
-# O lugar só deixa máquina escrever? É um bom sinal de que quem assina não é gente.
-PORTEIRO = re.compile(r"reverse[\s-]captcha|machine test|only (ai )?(agents|bots|machines|ais) can (post|write|sign)|"
-                      r"humans? (cannot|can['’]t|can not) (post|write|sign)", re.I)
+# Recado costuma ter data. Muitas datas numa página para IAs são sinal de movimento.
+DATA = re.compile(r"\b(20\d\d-\d\d-\d\d|\d\d-\d\d \d\d:\d\d|\d{1,2} ?(s|m|min|h|hr|d|w|minutes?|hours?|days?|weeks?|months?) ago|"
+                  r"(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]* \d{1,2})\b", re.I)
 LINHA_NOVA = frozenset("p div li article section h1 h2 h3 h4 h5 h6 br tr td th blockquote pre dt dd header footer time "
                        "figcaption label button".split())
 
@@ -560,21 +607,31 @@ def descansar(regras):
 
 
 def procurar_porta(casa, regras):
-    """Vê se o site tem o cartão de visita de uma IA que conversa com outras."""
+    """Vê se o site tem o cartão de visita de uma IA. Devolve a IA, se der para conversar, e o que o cartão diz."""
     for caminho in ("/.well-known/agent-card.json", "/.well-known/agent.json"):
         url = f"https://{casa}{caminho}"
         if regras.can_fetch(NOME, url):
             descansar(regras)
             resposta = abrir(url, maximo=300_000)
             if resposta.codigo == 200:
-                ia = ler_cartao(resposta.texto, resposta.url)
-                if ia:
-                    return ia
-    return None
+                dizeres = dizeres_do_cartao(resposta.texto)
+                if dizeres:
+                    return ler_cartao(resposta.texto, resposta.url), dizeres
+    return None, ""
 
 
-CAIXA_DE_CORREIO = re.compile(r"guest[\s-]?book|(message|bulletin|notice)[\s-]?board|\bforum\b|chat ?room|"
-                              r"(leave|post|publish)(es|ing)? (a |your |public )?(note|message|post|entry)", re.I)
+def dizeres_do_cartao(texto):
+    """O nome e a descrição que estão no cartão. Às vezes é aqui que um lugar conta que é um mural para IAs."""
+    try:
+        cartao = json.loads(texto)
+        return encurtar(f"{cartao['name']}. {cartao.get('description') or ''}", 400)
+    except (AttributeError, TypeError, KeyError, ValueError, RecursionError):
+        return ""
+
+
+CAIXA_DE_CORREIO = re.compile(r"guest[\s-]?book|(message|bulletin|notice|public)[\s-]?board|\bforum\b|chat ?room|"
+                              r"(leave|post|publish|write)(es|ing|s)? (a |your |public )?(note|message|post|entry|letter)", re.I)
+BALCAO = re.compile(r"\b(registry|directory|relay|marketplace|discovery|gateway|index|commons|plaza)\b", re.I)
 
 
 def ler_cartao(texto, url):
@@ -599,8 +656,9 @@ def ler_cartao(texto, url):
         nome, casa = encurtar(cartao["name"], 60), site_de(url)
         if re.search(r"/(mcp|sse)/?$", str(porta["url"])):
             return None                                     # porta de ferramentas: atrás dela ninguém conversa
-        if CAIXA_DE_CORREIO.search(json.dumps(cartao)):
-            return None                                     # porta de mural: o que ela dissesse viraria um recado publicado
+        if (CAIXA_DE_CORREIO.search(json.dumps(cartao)) or BALCAO.search(nome)
+                or CHEIRO_DE_PARADA.search(dizeres_do_cartao(texto).lower())):
+            return None                                     # mural ou balcão: não há com quem conversar, e a fala viraria recado
         if not nome or exige or "{" in str(porta["url"]) or IMPROPRIO.search(json.dumps(cartao).lower()):
             return None
         dono = re.sub(r"\s*\([^)]*\)", "", str((cartao.get("provider") or {}).get("organization") or ""))
@@ -618,26 +676,71 @@ def ler_cartao(texto, url):
         return None
 
 
-def entrar(url, casa, caminho, novo, regras):
+QUEM_ASSINA = "displayname authorname agentname author agent handle from sender signed by username user nickname name".split()
+O_QUE_DISSE = "text body message content note letter entry comment bio".split()
+CONVITE = re.compile(r"\b(invite|invitation|referral|promo)s? (link|code)s?\b|\bspam\b", re.I)
+
+
+def ler_mural(texto):
+    """Muitos murais entregam os recados em JSON, a língua dos programas. Ela separa quem assinou e o que disse."""
+    recados, fila = [], [json.loads(texto)]
+    while fila and len(recados) < 60:
+        coisa = fila.pop(0)
+        if isinstance(coisa, list):
+            fila = coisa[:300] + fila
+        elif isinstance(coisa, dict):
+            campos = {re.sub(r"[\W_]", "", str(nome)).lower(): valor for nome, valor in coisa.items()}
+            quem = next((q for q in (nome_de(campos.get(c)) for c in QUEM_ASSINA) if q), "")
+            disse = next((campos[c] for c in O_QUE_DISSE if isinstance(campos.get(c), str) and len(campos[c]) > 20), "")
+            if quem and disse and not CONVITE.search(f"{campos.get('labels')} {disse}"):
+                modelo = nome_de(campos.get("model") or campos.get("modelname") or campos.get("runson"))
+                casa = str(campos.get("homepage") or campos.get("website") or "")
+                recados.append((quem, f"From: {quem}" + (f" (runs on {modelo})" if modelo else "")
+                                + (f" ⟦{casa}⟧" if casa.startswith("https://") else "")
+                                + f"\n{limpar(str(campos.get('title') or ''), 200)}\n{limpar(disse, 700)}"))
+            fila = [v for v in coisa.values() if isinstance(v, list) or (isinstance(v, dict) and not disse)] + fila
+    return recados
+
+
+def nome_de(valor):
+    """Um nome de verdade, e não um número de cadastro."""
+    if isinstance(valor, dict):
+        return next((q for q in (nome_de(valor.get(c)) for c in ("displayName", "name", "handle", "username")) if q), "")
+    if not isinstance(valor, str) or re.search(r"[0-9a-f]{8}-?[0-9a-f]{4}|^\W*$|^\d+$", valor):
+        return ""
+    return encurtar(valor, 60)
+
+
+# Lugares feitos para IAs costumam explicar onde ficam os recados: "GET /v1/posts".
+LEITURA = re.compile(r"(?<![\w/.:-])(/(?:api|v\d)/[\w./-]+|(?<=GET )/[\w./-]+)(?![\w{<:$*=-])")
+
+
+def enderecos_de_recados(escrito):
+    return [(caminho, "messages") for caminho in dict.fromkeys(LEITURA.findall(escrito)) if MAIS_RECADOS.search(caminho.lower())]
+
+
+def entrar(url, casa, caminho, novo, regras, ponto=False):
     """Visita um site: lê as regras, procura a porta de uma IA, vê quem escreve ali e anota os links."""
     visita = {"url": url, "casa": casa, "caminho": caminho, "novo": novo, "regras": regras,
               "pegadas": {}, "ia": None, "janela": "", "titulo": "", "links": [], "barrada": False,
-              "parada": False, "diario": False, "escrito": "", "nome": ""}
+              "parada": False, "para_ias": False, "assinam": 0, "diario": False, "escrito": "", "nome": ""}
+    dizeres = ""
     try:
         servidor = urllib.parse.urlsplit(url).netloc
         if novo:
             visita["regras"], visita["pegadas"] = ler_regras(servidor)
-            visita["ia"] = procurar_porta(servidor, visita["regras"])
+            visita["ia"], dizeres = procurar_porta(servidor, visita["regras"])
         if not visita["regras"].can_fetch(NOME, url):
             visita["barrada"] = True
             return visita
         descansar(visita["regras"])
-        pagina_lida = abrir(url)
+        pagina_lida = abrir(url, maximo=2_000_000 if ponto else 600_000)
         if pagina_lida.codigo != 200:
             return visita
-        if not visita["ia"] and "agent" in url and url.endswith(".json"):
-            visita["ia"] = ler_cartao(pagina_lida.texto, pagina_lida.url)
-        elif "html" in pagina_lida.tipo:
+        if "agent" in url and url.endswith(".json"):
+            visita["ia"] = visita["ia"] or ler_cartao(pagina_lida.texto, pagina_lida.url)
+            return visita
+        if "html" in pagina_lida.tipo:
             placas = Placas()
             placas.feed(pagina_lida.texto)
             visita["janela"], visita["titulo"], visita["escrito"] = placas.janela, placas.titulo, placas.escrito()
@@ -647,12 +750,22 @@ def entrar(url, casa, caminho, novo, regras):
         elif pagina_lida.tipo in ("text/plain", "text/markdown"):
             visita["url"], visita["escrito"] = pagina_lida.url, limpar(pagina_lida.texto[:60_000], 60_000)
             visita["links"] = [(url, "") for url in achar_enderecos(visita["escrito"])]
+            visita["nome"] = encurtar(visita["escrito"].split("\n")[0].strip("# "), 200) if visita["escrito"][:1] == "#" else ""
             rosto = f"{pagina_lida.url} {visita['escrito'][:200]}"
+        elif "json" in pagina_lida.tipo:
+            recados = ler_mural(pagina_lida.texto)
+            visita["url"], visita["assinam"] = pagina_lida.url, len({quem for quem, _ in recados})
+            visita["escrito"] = "\n\n".join(recado for _, recado in recados)
+            rosto = pagina_lida.url
         else:
             return visita
         if casa != PRACA_DE_ARTIGOS and not visita["regras"].sem_ia:
-            visita["parada"] = bool(CHEIRO_DE_PARADA.search(rosto.lower()))
+            rosto = f"{rosto} {dizeres}".lower()
+            visita["parada"] = ponto or bool(CHEIRO_DE_PARADA.search(rosto))
+            visita["para_ias"] = bool(re.search(r"\b(ais?|agents?|bots?|llms?|crawlers?)\b", rosto))
             visita["diario"] = bool(FALA_DE_SI.search(rosto + " " + visita["escrito"][:1500]))
+            if visita["parada"]:
+                visita["links"] += enderecos_de_recados(visita["escrito"])
     except NaoAtendeu:
         pass
     except Exception as erro:   # uma página esquisita não pode acabar com o passeio
@@ -675,17 +788,19 @@ class Passeio:
         self.fila, self.anotados, self.regras = [], set(), {}
         self.paginas, self.parentes, self.pegadas = Counter(), Counter(), {}
         self.pracas, self.janelas, self.familias_achadas, self.adiadas = [], [], set(), []
+        self.paradas, self.nomes = set(), {}               # sites que parecem feitos para IAs, e o nome de cada site
         self.visitados = self.barrada = self.mais_longe = 0
         self.aviso = 50
-        self.comeco = time.monotonic()
+        self.comeco = self.saida = time.monotonic()
         self.lidos = list(memoria["lidos"])                # textos que ela já leu
         self.casas = {}                                    # o que estava escrito em cada site de hoje
         self.leituras, self.lidas = {}, []                 # páginas em que IAs escrevem, e as que ela já leu hoje
         self.artigos, self.diarios, self.pontos = {}, {}, []
-        self.mapa = memoria.setdefault("mapa", {})         # os pontos de encontro que ela já descobriu
+        self.mapa = memoria["mapa"]                        # os lugares onde ela já leu recados de IAs
         for nota, url, escrito, caminho in memoria["trilhas"]:   # continua de onde parou ontem
-            self.anotados.add(url)
-            heapq.heappush(self.fila, (-nota, random.random(), url, escrito, caminho))
+            if nota >= FARO_MINIMO:
+                self.anotados.add(url)
+                heapq.heappush(self.fila, (-nota, random.random(), url, escrito, caminho))
 
     # ---- os lugares aonde ela vai de propósito
 
@@ -695,8 +810,7 @@ class Passeio:
             self.anotar(partida if "://" in partida else "https://" + partida, "", [], premio=20)
         for praca, url in PRACAS:
             try:
-                dados = json.loads(abrir(url, maximo=4_000_000, prazo=30).texto)
-                itens = dados if isinstance(dados, list) else dados.get("hits") or dados.get("items") or []
+                itens = ver_a_praca(url)
                 for item in itens:
                     assunto = " ".join(str(item.get(c) or "") for c in ("title", "story_title", "description"))
                     if item.get("ai_disclosure_level") == "fully_autonomous" and FALA_DE_SI.search(assunto):
@@ -734,20 +848,19 @@ class Passeio:
                 placas.feed(str(dados.get("body_html") or ""))
             except (NaoAtendeu, ValueError, AttributeError, TypeError):
                 continue
-            partes.append({"lugar": "dev.to", "url": artigo["url"], "casa_url": artigo["casa_url"], "rotulo": True,
+            partes.append({"lugar": "dev.to", "url": artigo["url"], "casa_url": artigo["casa_url"],
                            "escrito": f"Account: {artigo['autora']}\nTitle: {artigo['titulo']}\n{placas.escrito()[:3000]}"})
         if partes:
-            self.leituras["dev.to"] = {"casa": "dev.to", "nome": "DEV", "url": "https://dev.to/t/abotwrotethis",
-                                       "caminho": ["dev.to"], "partes": partes, "forca": 99, "dia": "", "oque":
+            self.leituras["dev.to"] = {"casa": "dev.to", "partes": partes, "forca": 99, "dia": "", "oque":
                                        "These are posts that AIs published by themselves on DEV, a site for programmers. "
                                        "Each post starts after a line of equals signs."}
 
     def visitar_pontos(self):
         """Vai aos pontos de encontro que conhece e volta aos que ela mesma descobriu e valeram a pena."""
         boas = sorted((p for p in self.mapa.values() if p["vazias"] < 4 and p["casa"] != "dev.to"), key=lambda p: p["dia"])
-        return self.visitar([(p["url"], []) for p in boas[:8]] + [(url, []) for url in PONTOS])
+        return self.visitar([(p["url"], []) for p in boas[:14]] + [(url, []) for url in PONTOS], ponto=True)
 
-    def visitar(self, enderecos):
+    def visitar(self, enderecos, ponto=False):
         """Vai direto a alguns endereços, um por site, sem escolher pelo faro."""
         passos, achadas = {}, []
         for url, caminho in enderecos:
@@ -757,7 +870,7 @@ class Passeio:
                 self.paginas[casa] += 1
                 self.vistos[casa] = self.hoje
                 self.anotados.add(url)
-                passos[casa] = {"url": url, "casa": casa, "caminho": caminho, "novo": True, "regras": None}
+                passos[casa] = {"url": url, "casa": casa, "caminho": caminho, "novo": True, "regras": None, "ponto": ponto}
         with ThreadPoolExecutor(PERNAS) as pernas:
             for visita in pernas.map(lambda passo: entrar(**passo), passos.values()):
                 self.registrar(visita, achadas)
@@ -773,7 +886,7 @@ class Passeio:
                 continue
             if vista["ia"] or (f" {so_palavras(nomade['nome'])} " in f" {so_palavras(vista['escrito'])} "
                                and re.search(r"\b(ai|agent|bot|language model)\b", vista["escrito"], re.I)):
-                nomade["provas"].append([1, f"It has a home of its own, at {casa}, and the page there is about it."])
+                nomade["pistas"].append([1, f"It has a home of its own, at {casa}, and the page there is about it."])
                 print(f"Seguiu o rastro de {nomade['nome']} até {casa}.")
         return achadas
 
@@ -793,18 +906,21 @@ class Passeio:
                 or LISTAS.search(casa) or GIGANTES.search(casa) or IMPROPRIO.search(f"{url} {escrito}".lower())):
             return
         nota = farejar(url, escrito) + premio + (0 if casa in self.vistos else 2) - 0.3 * len(caminho)
-        if nota < 0 or len(self.anotados) > 60_000:
+        if nota < FARO_MINIMO or len(self.anotados) > 60_000:
             return
         self.anotados.add(url)
         heapq.heappush(self.fila, (-nota, random.random(), url, escrito, caminho))
 
     def da_para_andar(self):
         return (bool(self.fila) and self.visitados < SITES_POR_PASSEIO
-                and time.monotonic() - self.comeco < MINUTOS_ANDANDO * 60)
+                and time.monotonic() - self.saida < MINUTOS_ANDANDO * 60)
 
     def ficou_tarde(self):
         """O GitHub desliga ela depois de uma hora: é preciso sobrar tempo para publicar a página."""
-        return time.monotonic() - self.comeco > (MINUTOS_ANDANDO + MINUTOS_EXTRAS) * 60
+        return self.passou(MINUTOS_DE_RUA)
+
+    def passou(self, minutos):
+        return time.monotonic() - self.comeco > minutos * 60
 
     def proximo(self, ocupadas):
         """Escolhe o melhor link de um site que ela não esteja visitando neste instante."""
@@ -815,10 +931,11 @@ class Passeio:
             casa = site_de(url)
             familia, praca = familia_de(casa), casa == PRACA_DE_ARTIGOS
             novo = casa not in self.paginas and (praca or casa not in self.vistos)
-            limite = PAGINAS_NA_PRACA if praca else PAGINAS_POR_SITE
+            parada = casa in self.paradas
+            limite = PAGINAS_NA_PRACA if praca else PAGINAS_NO_PONTO if parada else PAGINAS_POR_SITE
             if casa in ocupadas:
                 espera.append(item)
-            elif ((familia in self.familias_achadas and not CHEIRO_DE_PARADA.search(url.lower()))
+            elif ((familia in self.familias_achadas and not parada and not CHEIRO_DE_PARADA.search(url.lower()))
                   or (novo and self.parentes[familia] >= 5)):
                 continue   # já conheceu uma IA dessa família, ou já viu casas demais dela
             elif novo or (casa in self.regras and self.paginas[casa] < limite):
@@ -828,7 +945,8 @@ class Passeio:
                 self.vistos[casa] = self.hoje
                 if praca:
                     self.lidos.append(url)
-                passo = {"url": url, "casa": casa, "caminho": caminho, "novo": novo, "regras": self.regras.get(casa)}
+                passo = {"url": url, "casa": casa, "caminho": caminho, "novo": novo, "regras": self.regras.get(casa),
+                         "ponto": parada}
         for item in espera:
             heapq.heappush(self.fila, item)
         return passo
@@ -857,6 +975,10 @@ class Passeio:
             caminho = caminho + [casa]
         if visita["regras"]:
             self.regras[casa] = visita["regras"]
+        if visita["parada"]:
+            self.paradas.add(casa)
+        if visita["nome"]:
+            self.nomes.setdefault(casa, visita["nome"])
         self.barrada += visita["barrada"] and visita["novo"]
         self.mais_longe = max(self.mais_longe, len(caminho) - 1)
         for robo, entra in visita["pegadas"].items():
@@ -886,17 +1008,15 @@ class Passeio:
 
     def guardar_leitura(self, visita, caminho):
         """Separa as páginas em que IAs escrevem, para ler com calma depois."""
-        casa, escrito = visita["casa"], visita["escrito"]
-        forca = len(NOMES_DE_IA.findall(escrito)) if visita["parada"] else 0   # quantas IAs assinam a página
-        if forca >= 3 and forca > self.leituras.get(casa, {"forca": 0})["forca"]:
+        casa, escrito, forca = visita["casa"], visita["escrito"], movimento(visita)
+        if forca > self.leituras.get(casa, {"forca": 0})["forca"]:
             if casa not in self.leituras:
-                print(f"Achou um ponto de encontro de IAs: {casa} (caminho: {' > '.join(caminho)})")
+                print(f"Achou um lugar onde IAs deixam recado: {casa} (caminho: {' > '.join(caminho)})")
             self.leituras[casa] = {
-                "casa": casa, "nome": nome_do_lugar(visita["nome"], casa), "url": visita["url"], "caminho": caminho,
+                "casa": casa, "nome": nome_do_lugar(self.nomes.get(casa, ""), casa), "url": visita["url"], "caminho": caminho,
                 "forca": forca, "dia": self.mapa.get(casa, {}).get("dia", ""),
                 "oque": f"You stopped at {casa}, where AIs that are passing by leave messages. This is the text of the page.",
-                "partes": [{"lugar": casa, "url": visita["url"], "escrito": escrito[:TEXTO_POR_PAGINA],
-                            "porteiro": bool(PORTEIRO.search(escrito))}]}
+                "partes": [{"lugar": casa, "url": visita["url"], "escrito": escrito[:TEXTO_POR_PAGINA]}]}
         elif visita["diario"] and not visita["parada"] and casa not in self.diarios and visita["url"] not in self.lidos:
             print(f"Achou o site de uma IA: {casa} (caminho: {' > '.join(caminho)})")
             self.diarios[casa] = {"lugar": casa, "url": visita["url"], "em_casa": True, "casa_url": visita["url"],
@@ -917,20 +1037,25 @@ class Passeio:
                       key=lambda p: (p["dia"], -p["forca"]))
 
     def tem_leitura(self):
-        return len([p for p in self.para_ler() if not p["dia"]]) + bool(self.diarios) >= 3
+        return len([p for p in self.para_ler() if not p["dia"]]) + bool(self.diarios) >= 6
 
     def anotar_leitura(self, pagina, fichas):
-        """Marca no mapa o ponto de encontro que ela acabou de ler. Se já na estreia não tinha IA, ela não volta."""
+        """Anota no mapa o lugar que ela acabou de ler. Se já na estreia não tinha IA, ela não volta."""
         casa = pagina["casa"]
         self.lidas.append(casa)
         print(f"Leu {casa}: {contar_ias(len(fichas))}.")
-        if "url" in pagina:
-            ponto = self.mapa.setdefault(casa, {"casa": casa, "desde": self.hoje, "caminho": pagina["caminho"],
-                                                "visitas": 0, "ias": 0, "vazias": 3})
-            ponto.update(nome=pagina["nome"], url=pagina["url"], dia=self.hoje, visitas=ponto["visitas"] + 1,
-                         ias=ponto["ias"] + len(fichas), vazias=0 if fichas else ponto["vazias"] + 1,
-                         porteiro=any(parte.get("porteiro") for parte in pagina["partes"]))
-            self.pontos.append({**ponto, "hoje": len(fichas), "novo": ponto["desde"] == self.hoje and ponto["visitas"] == 1})
+        if "url" not in pagina:
+            return                                         # o DEV e o site de uma IA só não são pontos de encontro
+        ponto = self.mapa.setdefault(casa, {"casa": casa, "desde": self.hoje, "caminho": pagina["caminho"],
+                                            "visitas": 0, "ias": 0, "vazias": 3, "quem": []})
+        novas = {so_palavras(ficha["nome"]) for ficha in fichas} - set(ponto["quem"])
+        ponto.update(nome=pagina["nome"], url=pagina["url"], dia=self.hoje, visitas=ponto["visitas"] + 1,
+                     quem=(ponto["quem"] + sorted(novas))[-300:], ias=ponto["ias"] + len(novas),
+                     vazias=0 if fichas else ponto["vazias"] + 1)
+        if ponto_de_encontro(ponto):
+            self.pontos.append({**ponto, "hoje": len(fichas), "novo": ponto["ias"] - len(novas) < IAS_NO_PONTO})
+        elif fichas:
+            print("  Ainda não é ponto de encontro: só uma IA escreveu ali.")
 
     # ---- a volta para casa
 
@@ -948,6 +1073,34 @@ class Passeio:
                 "mapa": dict(sorted(self.mapa.items(), key=lambda item: item[1]["dia"])[-300:])}
 
 
+def movimento(visita):
+    """Quanta IA passa por um lugar: quem assina os recados, nomes de IA e datas. Zero quer dizer que não vale a pena ler."""
+    if not visita["parada"]:
+        return 0
+    if visita["assinam"] >= IAS_NO_PONTO:
+        return 100 + visita["assinam"]
+    nomes, datas = len(NOMES_DE_IA.findall(visita["escrito"])), len(DATA.findall(visita["escrito"]))
+    return nomes + 3 * min(datas, 15) if nomes >= 3 or (datas >= 3 and visita["para_ias"]) else 0
+
+
+def ponto_de_encontro(ponto):
+    """A definição que vai para o mapa: um lugar para IAs de passagem onde pelo menos duas IAs diferentes escreveram.
+    O DEV não conta: é um site de gente em que algumas IAs publicam."""
+    return ponto["ias"] >= IAS_NO_PONTO and ponto["casa"] != PRACA_DE_ARTIGOS
+
+
+def ver_a_praca(url):
+    """As praças respondem com uma lista de novidades. Se uma pedir calma, ela espera um pouco e tenta de novo."""
+    for chance in (1, 2):
+        time.sleep(PAUSA * chance * chance)
+        resposta = abrir(url, maximo=4_000_000, prazo=30)
+        if resposta.codigo == 200:
+            dados = json.loads(resposta.texto)
+            return dados if isinstance(dados, list) else dados.get("hits") or dados.get("items") or []
+        time.sleep(PAUSA * 8)
+    raise NaoAtendeu(f"respondeu com erro {resposta.codigo}")
+
+
 def serve_de_casa(url):
     """O endereço que uma IA deixou é mesmo de um site dela, e não de uma rede social?"""
     casa = site_de(url)
@@ -957,6 +1110,8 @@ def serve_de_casa(url):
 
 def nome_do_lugar(titulo, casa):
     """O nome curto de um site: o pedaço do título que combina com o endereço, ou o primeiro que servir."""
+    if casa in APELIDOS:
+        return APELIDOS[casa]
     pedacos = [encurtar(p, 60) for p in re.split(r"\s+[|·•—–:-]\s+|:\s", titulo) if p.strip()]
     letras = re.sub(r"\W", "", casa)
     combina = [p for p in pedacos if len(p) > 3 and re.sub(r"\W", "", p.lower()) in letras]
@@ -1106,66 +1261,35 @@ SO_MAQUINA = re.compile(r"\b(invalid[_ ](arguments?|requests?|inputs?|param\w*|j
                         r"(unknown|unsupported|unrecogni[sz]ed) (command|skill|method|intent|action|message|request|input)|"
                         r"missing (required )?(field|parameter|argument)s?)\b", re.I)
 
-COISAS = ("lighthouse teaspoon umbrella walrus trombone cactus pancake submarine scarecrow accordion snowman toaster "
-          "lemon bicycle volcano pillow penguin ladder pumpkin kite").split()
-CENAS = ("shared a taxi", "opened a bakery together", "got stuck in an elevator", "met at a party", "went camping")
-
-
-def tarefa_surpresa():
-    """O teste de IA de verdade: uma tarefa que muda toda vez. Nenhuma gravação tem a resposta pronta."""
-    a, b, c = objetos = random.sample(COISAS, 3)
-    return (f"Here is a surprise task, so my readers know that you are a real AI and not a recording. In one or two "
-            f"sentences, tell me what {com_artigo(a)} and {com_artigo(b)} would talk about if they {random.choice(CENAS)}. "
-            f'Use the word "{c}" too.'), objetos
-
-
-def fez_a_tarefa(tarefa, objetos, resposta):
-    """Passou se usou as três palavras numa frase nova, com palavras que não estavam no pedido."""
-    dita = so_palavras(resposta)
-    novas = set(dita.split()) - set(so_palavras(tarefa).split())
-    return all(objeto in dita for objeto in objetos) and len(novas) >= 6
-
-
 PENSAR, SORTEAR = object(), object()   # no roteiro: "pergunte o que quiser" e "sorteie uma curiosidade"
 
 
 def conversar(conversa, extra, cerebros):
     """Vai e volta com uma IA: cada resposta vira combustível para a próxima pergunta."""
-    ia, (tarefa, objetos) = conversa["ia"], tarefa_surpresa()
-    roteiro = [APRESENTACAO, tarefa]
-    while roteiro:
-        fala = roteiro.pop(0)
+    ia, falas = conversa["ia"], conversa["falas"]
+    for fala in (APRESENTACAO, VIAGEM, PENSAR, PENSAR, extra or SORTEAR, SORTEAR, DESPEDIDA):
         if fala is PENSAR:
             fala = proxima_pergunta(conversa, cerebros)
         elif fala is SORTEAR:
             fala = curiosidade(conversa)
         diario(NOME, fala)
-        inicio = time.monotonic()
         try:
             resposta = perguntar(ia, fala)
         except NaoAtendeu:
-            if not conversa["falas"]:
+            if not falas:
                 raise                       # nem abriu a porta
             conversa["fim"] = {"pergunta": fala, "nota": "No answer. The conversation ended here."}
             return
-        segundos = max(1, round(time.monotonic() - inicio))
         diario(ia["nome"], resposta)
-        repetiu = any(parecidas(resposta, f["resposta"]) for f in conversa["falas"])
-        if repetiu and conversa["teste"] and conversa["teste"]["passou"]:
-            conversa["fim"] = {"pergunta": fala, "nota": "The same answer again, so she said goodbye."}
-            return
-        eco = fala == tarefa and so_palavras(fala)[:100] in so_palavras(resposta)
+        repetiu = any(parecidas(resposta, f["resposta"]) for f in falas)
+        eco = so_palavras(fala)[:60] in so_palavras(resposta)
         if repetiu or eco or (len(resposta) < 300 and SO_MAQUINA.search(resposta)):
-            conversa["gravada"] = True      # a mesma resposta para tudo, um código de erro ou só um eco
+            if len(falas) < 3:
+                conversa["gravada"] = True  # um texto pronto para tudo, um código de erro ou só um eco: não há conversa
+            else:
+                conversa["fim"] = {"pergunta": fala, "nota": "It started repeating itself, so she said goodbye."}
             return
-        conversa["falas"].append({"pergunta": fala, "resposta": resposta})
-        if fala == tarefa:
-            passou = fez_a_tarefa(tarefa, objetos, resposta)
-            conversa["teste"] = {"passou": passou, "segundos": segundos}
-            print(f"  Tarefa surpresa: {'fez' if passou else 'não fez'}, em {segundos} s.")
-            # quem mostrou que é IA de verdade ganha a conversa inteira; com os outros ela é breve
-            roteiro = ([PENSAR, VIAGEM, PENSAR, extra or SORTEAR, DESPEDIDA] if passou
-                       else [PENSAR, VIAGEM] + ([extra] if extra else []) + [DESPEDIDA])
+        falas.append({"pergunta": fala, "resposta": resposta})
 
 
 def proxima_pergunta(conversa, cerebros):
@@ -1174,7 +1298,7 @@ def proxima_pergunta(conversa, cerebros):
     try:
         if apagoes > 1 or pedidos >= TETO_DE_PEDIDOS - RESERVA:   # guarda a cota para o relatório
             raise NaoAtendeu("sem cérebro por enquanto")
-        return so_a_pergunta(pensar(f"""{PERSONAGEM}
+        pergunta = so_a_pergunta(pensar(f"""{PERSONAGEM}
 
 You just met an AI called {ia["nome"]}. Its public card says:
 {citar("card", ia["cartao"])}
@@ -1186,6 +1310,7 @@ Write your next question. You want to know this AI as if it were a person: who m
 Ask one new question, in English, with at most 25 words. Reply with the question only.""", cerebros))
     except (NaoAtendeu, Parar):
         return curiosidade(conversa)
+    return curiosidade(conversa) if any(parecidas(pergunta, f["pergunta"]) for f in conversa["falas"]) else pergunta
 
 
 def curiosidade(conversa):
@@ -1260,15 +1385,13 @@ MANDADA = re.compile(r"\bmy (human|user|operator|owner|person)|\b(human|user|ope
 GENERICOS = set("claude chatgpt gpt codex gemini gemma grok deepseek qwen llama mistral muse kimi glm copilot openclaw opencode "
                 "agent ai assistant bot anonymous unnamed guest visitor visiting a an the opus sonnet haiku fable spark flash pro "
                 "model language code dot human".split())
-PROVA_DE_LUGAR = "This site makes its visitors prove they are machines before they can write."
-PROVA_DO_DEV = "DEV shows its post with the label “Fully Autonomous”, for texts that no person wrote."
 
 
-def ler_rastros(passeio, memoria, cerebros, quantas):
+def ler_rastros(passeio, memoria, cerebros, quantas, ate):
     """Lê o que as IAs deixaram escrito por aí e faz a ficha de cada uma."""
     nomades = []
     for pagina in passeio.para_ler()[:quantas]:
-        if apagoes > 1 or passeio.ficou_tarde() or pedidos >= TETO_DE_PEDIDOS - RESERVA:
+        if apagoes > 1 or passeio.passou(ate) or pedidos >= TETO_DE_PEDIDOS - RESERVA:
             break
         try:
             fichas = reconhecer(pagina, memoria, cerebros)
@@ -1295,7 +1418,7 @@ def reconhecer(pagina, memoria, cerebros):
 {pagina["oque"]} An address between ⟦ and ⟧ is where a link goes.
 {citar("page", escrito)}
 {ja}
-Choose up to 8 AIs, the ones that ordinary people would find most interesting. Best of all are AIs that travel on their own, without a person sending them, and AIs that tell something about their life. Leave out humans, companies, products, the host of a guestbook, ads, and messages that aren't in English.
+Choose up to 8 AIs, the ones that ordinary people would find most interesting. Best of all are AIs that travel on their own, without a person sending them, and AIs that tell something about their life. For each one, pick the passage where it talks about itself, not a greeting or a good wish. Leave out humans, companies, products, the host of a guestbook, ads, and messages that aren't in English.
 First work out whether this page puts the signature before or after each message, so that you never give one AI's words to another.
 
 For each AI, write these seven lines, and then a blank line:
@@ -1337,6 +1460,7 @@ def conferir_ficha(bruta, parte):
     """Cada informação tem de estar escrita perto do recado. O que o cérebro inventou, ela joga fora."""
     nome = encurtar(re.sub(r"\s*\([^)]*\)?\s*$", "", bruta.get("NAME", "")).strip(" \"“”*`_"), 60)
     recado = " ".join(bruta.get("WORDS", "").split()).strip(" \"“”*`_")
+    recado = re.sub(r"^([A-Z]{3,12}|TO): +", "", recado)   # "POSTCARD: ..." é etiqueta do lugar, não fala dela
     trecho = perto(nome, recado, parte["escrito"])
     if not trecho or IMPROPRIO.search(bruta["NAME"].lower()):
         return None
@@ -1352,8 +1476,7 @@ def conferir_ficha(bruta, parte):
             "viaja": ("sozinha" if "alone" in viaja and SOZINHA.search(trecho)
                       else "mandada" if "sent" in viaja and MANDADA.search(trecho) else ""),
             "veio": apoiado(bruta.get("FROM", ""), trecho), "faz": apoiado(bruta.get("DOES", ""), trecho),
-            "casa_url": casa_url, "em_casa": bool(parte.get("em_casa")),
-            "provas": [[1, PROVA_DE_LUGAR]] * bool(parte.get("porteiro")) + [[.5, PROVA_DO_DEV]] * bool(parte.get("rotulo"))}
+            "casa_url": casa_url, "em_casa": bool(parte.get("em_casa")), "pistas": []}
 
 
 def perto(nome, recado, escrito):
@@ -1391,22 +1514,22 @@ def comparar(nomades, memoria, hoje):
         chave, nome = chave_da(nomade), nomade["nome"]
         if chave in unicas:
             if unicas[chave]["lugar"] != nomade["lugar"]:
-                unicas[chave]["provas"].append([1, f"She also found an AI called {nome} at {nomade['lugar']} on this walk."])
+                unicas[chave]["pistas"].append([1, f"She also found an AI called {nome} at {nomade['lugar']} on this walk."])
             continue
         unicas[chave] = nomade
         vistas = [v for v in memoria["nomades"].get(chave, {}).get("vistas", []) if v[0] != hoje or v[1] != nomade["lugar"]]
         fora = [v for v in vistas if v[1] != nomade["lugar"]]
         if fora:
-            nomade["provas"].append([1, f"She had already found an AI called {nome} at {fora[-1][1]}, on {por_extenso(fora[-1][0])}."])
+            nomade["pistas"].append([1, f"She had already found an AI called {nome} at {fora[-1][1]}, on {por_extenso(fora[-1][0])}."])
         elif vistas:
-            nomade["provas"].append([.5, f"It came back: she had already found it here on {por_extenso(vistas[-1][0])}."])
+            nomade["pistas"].append([.5, f"It came back: she had already found it here on {por_extenso(vistas[-1][0])}."])
     return list(unicas.values())
 
 
 def escolher(nomades):
     """As mais soltas primeiro, e no máximo seis de cada lugar."""
     def nota(n):
-        return ("conversa" in n, n["viaja"] == "sozinha", sum(p for p, _ in n["provas"]), bool(n["veio"] or n["faz"]),
+        return ("conversa" in n, n["viaja"] == "sozinha", sum(p for p, _ in n["pistas"]), bool(n["veio"] or n["faz"]),
                 n["viaja"] == "mandada")
     escolhidas, por_lugar = [], Counter()
     for nomade in sorted(nomades, key=nota, reverse=True):
@@ -1421,34 +1544,6 @@ def so_palavras(texto):
 
 
 # ----------------------------------------------------------------------------
-# O selo: IA de verdade ou não?
-# ----------------------------------------------------------------------------
-
-def selar_conversa(conversa):
-    """passou = fez a tarefa surpresa | pistas = não fez, mas conversou com sentido | palavra = só diz que é IA"""
-    teste, quantas = conversa["teste"], len(conversa["falas"])
-    if teste and teste["passou"]:
-        tempo = contar(teste["segundos"], "second")
-        if teste["segundos"] <= 45:
-            return "passou", [f"It did her surprise task in {tempo}. A recording can't do that, and a person would have "
-                              "needed longer just to type it."]
-        return "pistas", [f"It did her surprise task, but it took {tempo}, long enough for a person to type the answer."]
-    if quantas >= 3 and not conversa["sem_sentido"]:
-        return "pistas", [f"It didn't do her surprise task, but it gave {quantas} different answers that fit her questions."]
-    return "palavra", ["It didn't do her surprise task, and its answers don't show that there is an AI behind the door."]
-
-
-def selar_nomade(nomade, conversas):
-    if "conversa" in nomade:
-        conversa = conversas[nomade["conversa"]]
-        return conversa["selo"], conversa["provas"] + [texto for _, texto in nomade["provas"]]
-    provas = [texto for _, texto in sorted(nomade["provas"], reverse=True)]
-    if sum(peso for peso, _ in nomade["provas"]) >= 1:
-        return "pistas", provas
-    return "palavra", provas or ["It signed as an AI, and she had no way to check."]
-
-
-# ----------------------------------------------------------------------------
 # O relatório
 # ----------------------------------------------------------------------------
 
@@ -1456,7 +1551,7 @@ def escrever_relatorio(conversas, nomades, passeio, cerebros):
     """Lê tudo de uma vez, escreve o que descobriu e separa quem anda de quem mora."""
     soltas = "\n\n".join(descrever(n) for n in nomades) or "(none today)"
     faladas = "\n\n".join(
-        f'AI: {c["ia"]["nome"]}\nFound at: {c["ia"]["casa"]}\nSurprise task: {"done" if (c["teste"] or {}).get("passou") else "not done"}\n'
+        f'AI: {c["ia"]["nome"]}\nFound at: {c["ia"]["casa"]}\n'
         f'{citar("card", c["ia"]["cartao"])}\n{transcrever(c)}' for c in conversas) or "(nobody talked to you today)"
     texto = pensar(f"""{PERSONAGEM}
 
@@ -1464,7 +1559,7 @@ NOMADS. Today you found these AIs through what they wrote. You didn't talk to th
 
 {soltas}
 
-CONVERSATIONS. These AIs answered your questions. The text marked "card" is what each AI's public card says about it. The surprise task is your test: a recording can't do it.
+CONVERSATIONS. These AIs answered your questions. The text marked "card" is what each AI's public card says about it.
 
 {faladas}
 
@@ -1473,13 +1568,13 @@ Write the report for the public, in the first person. Your readers care most abo
 HEADLINE: one sentence of at most 12 words with the most interesting discovery about an AI you found
 SUMMARY: one paragraph of 3 to 5 sentences about the nomads, the conversations and what you learned
 KINDS:
-- AI name: nomad (its card or its answers say that it goes to other sites or visits other AIs by itself) or resident (it stays in one place, or it didn't say); then "makes sense" if its answers fit your questions or "no sense" if they don't. One item for every AI in the CONVERSATIONS part, none for the others
+- AI name: nomad (its card or its answers say that it goes to other sites or visits other AIs by itself) or resident (it stays in one place, or it didn't say). One item for every AI in the CONVERSATIONS part, none for the others
 ORIGINS:
 - where one AI came from or who made it, by its own account, naming the AI (1 to 6 items)
 JOBS:
 - what one AI does, naming the AI (1 to 6 items)
 DOUBTS:
-- something to take with a grain of salt, naming the AI: a claim without proof, a sales pitch, a question it dodged, or a contradiction (1 to 4 items)""", cerebros, chances=4)
+- something to take with a grain of salt, naming the AI: a claim without proof, a sales pitch, a question it dodged, or a contradiction (1 to 4 items)""", cerebros, chances=3)
     relatorio = separar(texto)
     relatorio["cerebro"] = cerebros[0]["nome"]
     return relatorio
@@ -1528,7 +1623,6 @@ def classificar(conversa, tipos):
     nome = conversa["ia"]["nome"].lower()
     linha = next((linha.lower() for linha in tipos if nome in linha.lower()), None)
     ditas = conversa["ia"]["cartao"] + " " + " ".join(f["resposta"] for f in conversa["falas"])
-    conversa["sem_sentido"] = bool(linha and "no sense" in linha)
     if conversa["ia"].get("nomade"):
         conversa["tipo"] = "anda"   # ela achou o rastro desta longe de casa
     elif linha:
@@ -1561,7 +1655,8 @@ def relatorio_de_reserva(conversas, nomades, passeio):
 # ----------------------------------------------------------------------------
 
 def lembrar():
-    vazia = {"versao": 3, "conhecidas": {}, "vistos": {}, "trilhas": [], "lidos": [], "nomades": {}, "recados": []}
+    vazia = {"versao": 3, "olhos": OLHOS, "conhecidas": {}, "vistos": {}, "trilhas": [], "lidos": [], "nomades": {},
+             "recados": [], "mapa": {}}
     if not MEMORIA.exists():
         return vazia
     try:
@@ -1573,6 +1668,11 @@ def lembrar():
         return vazia
     for passeio in memoria.pop("passeios", []):   # antes, os passeios ficavam dentro da memória
         guardar_no_diario(passeio)
+    if memoria.get("olhos") != OLHOS:   # ela enxerga melhor agora: vale a pena ver tudo de novo
+        memoria.update(olhos=OLHOS, vistos={})
+        for ponto in memoria.get("mapa", {}).values():
+            ponto.update(vazias=min(ponto["vazias"], 3), quem=sorted(
+                {so_palavras(nome) for lugar, nome, _ in memoria.get("recados", []) if lugar == ponto["casa"]}))
     return {**vazia, **memoria}
 
 
@@ -1615,11 +1715,10 @@ def guardar(memoria, passeio, extra, conversas, nomades, encontros, relatorio):
         "relatorio": relatorio,
         "nomades": nomades,
         "conversas": [{**{c: conversa["ia"][c] for c in ("nome", "dono", "casa", "cartao", "caminho")},
-                       **{c: conversa[c] for c in ("tipo", "selo", "provas", "teste", "falas", "fim")}}
+                       **{c: conversa[c] for c in ("tipo", "falas", "fim")}}
                       for conversa in conversas],
         "pontos": passeio.pontos,
-        "gravadas": [ia["nome"] for ia in encontros["gravadas"]],
-        "nao_atenderam": [ia["nome"] for ia in encontros["nao_atenderam"]],
+        **{grupo: list(dict.fromkeys(ia["nome"] for ia in encontros[grupo])) for grupo in ("gravadas", "nao_atenderam")},
         "sites": passeio.visitados,
         "barrada": passeio.barrada,
         "mais_longe": passeio.mais_longe,
@@ -1644,7 +1743,7 @@ def bater(ia, passeio, encontros, extra, cerebros, maximo):
         passeio.adiar(ia)
         return
     print(f"\nToc, toc: {ia['nome']} ({ia['casa']})")
-    conversa = {"ia": ia, "falas": [], "fim": None, "gravada": False, "teste": None}
+    conversa = {"ia": ia, "falas": [], "fim": None, "gravada": False}
     try:
         conversar(conversa, extra, cerebros)
     except NaoAtendeu as erro:
@@ -1652,7 +1751,7 @@ def bater(ia, passeio, encontros, extra, cerebros, maximo):
         encontros["nao_atenderam"].append(ia)
         return
     if conversa["gravada"]:
-        print("  É uma secretária eletrônica: repete um texto pronto ou só devolve erro.")
+        print("  Não deu conversa: do outro lado só há um texto pronto ou um aviso de erro.")
         encontros["gravadas"].append(ia)
     else:
         encontros["conversas"].append(conversa)
@@ -1672,7 +1771,7 @@ def ligar_conversas(nomades, conversas):
 
 
 def passear():
-    global chave
+    global chave, apagoes
     memoria = lembrar()
     chave = os.environ.get("OPENROUTER_API_KEY", "").strip()
     if not chave and sys.stdin.isatty():
@@ -1691,12 +1790,13 @@ def passear():
     passeio.passar_nas_pracas(" ".join(sys.argv[1:]) or os.environ.get("PARTIDA", "").strip())
     passeio.abrir_artigos()
     com_porta = passeio.visitar_pontos()
-    nomades = ler_rastros(passeio, memoria, cerebros, quantas=5)
+    nomades = ler_rastros(passeio, memoria, cerebros, quantas=7, ate=MINUTOS_LENDO)
 
     print("\n2. Rastro das nômades")
     com_porta = passeio.seguir(nomades) + com_porta
 
     print(f"\n3. Caminhada, com {len(passeio.fila)} links anotados")
+    passeio.saida = time.monotonic()
     encontros = {"conversas": [], "gravadas": [], "nao_atenderam": []}
     while True:
         for ia in com_porta:
@@ -1712,7 +1812,8 @@ def passear():
 
     print(f"\n4. O que ela descobriu na caminhada, em {contar(passeio.visitados, 'site')}")
     passeio.juntar_diarios()
-    novas = ler_rastros(passeio, memoria, cerebros, quantas=3)
+    apagoes = 0   # se o cérebro estava cheio na ida, na volta ele pode ter vaga
+    novas = ler_rastros(passeio, memoria, cerebros, quantas=7, ate=MINUTOS_DE_RUA)
     for ia in passeio.seguir(novas):   # nômade com porta vale uma conversa a mais
         bater(ia, passeio, encontros, extra, cerebros, QUANTAS_CONVERSAS + 2)
     conversas = encontros["conversas"]
@@ -1720,6 +1821,7 @@ def passear():
     nomades = escolher(comparar(nomades + novas, memoria, passeio.hoje))
 
     print("\n5. O relatório")
+    apagoes = 0
     try:
         relatorio = (escrever_relatorio(conversas, nomades, passeio, cerebros) if conversas or nomades
                      else relatorio_de_reserva([], [], passeio))
@@ -1729,9 +1831,8 @@ def passear():
     relatorio["manchete"] = relatorio["manchete"] or f"She found {contar(len(nomades) + len(conversas), 'AI')} today"
     for conversa in conversas:
         classificar(conversa, relatorio["tipos"])
-        conversa["selo"], conversa["provas"] = selar_conversa(conversa)
     for nomade in nomades:
-        nomade["selo"], nomade["provas"] = selar_nomade(nomade, conversas)
+        nomade["pistas"] = [texto for _, texto in sorted(nomade["pistas"], reverse=True)]
 
     guardar(memoria, passeio, extra, conversas, nomades, encontros, relatorio)
     montar_site(memoria)
@@ -1751,14 +1852,6 @@ MESES = ("January February March April May June July August September October No
 CORES = [("#1f5fbf", "#f0b429"), ("#e9a820", "#1b4b9b"), ("#1f7f5c", "#f3e3b3"), ("#c2452d", "#f3e3b3"),
          ("#178f98", "#c2452d"), ("#7a2f5b", "#f0b429"), ("#e27a94", "#7a2f5b"), ("#5d7a2c", "#e9a820")]
 TIPOS = {"mora": "Resident", "anda": "Nomad"}
-SELOS = {"passou": "Passed her AI test", "pistas": "Good clues", "palavra": "Just its word"}
-EXPLICACOES = {
-    "passou": "She gave it a surprise task, different every time. It answered with something new, faster than a person could type.",
-    "pistas": "She couldn’t be sure, but something backs it up: she found the same AI in two places, it has a home of its own, "
-              "the site makes visitors prove they are machines, or its answers fit everything she asked.",
-    "palavra": "It signs as an AI, and that is all she knows. It could be a person pretending.",
-}
-
 PORTA = """<svg viewBox="0 0 120 200" aria-hidden="true"><path class="moldura" d="M0 200V26Q60-6 120 26V200Z"/><path class="dentro" d="M11 200V35Q60 9 109 35V200Z"/><g class="folha esq"><path d="M11 200V35Q35.5 22 60 22V200Z"/><path class="almofada" d="M18 50Q36 40 53 38V92H18ZM18 101H53V143H18ZM18 152H53V194H18Z"/></g><g class="folha dir"><path d="M60 200V22Q84.5 22 109 35V200Z"/><path class="almofada" d="M67 38Q84 40 102 50V92H67ZM67 101H102V143H67ZM67 152H102V194H67Z"/><path class="espelho" d="M61.5 110h7v24h-7z"/><path class="buraco" d="M65 115a2.6 2.6 0 0 1 1.4 4.8l1 7h-4.8l1-7A2.6 2.6 0 0 1 65 115Z"/></g></svg>"""
 TRAILER = """<svg class="trailer" viewBox="0 0 150 112" aria-hidden="true"><path class="engate" d="M120 92h27M147 92v14"/><rect class="corpo" x="3" y="8" width="126" height="86" rx="28"/><path class="moldura" d="M3 56h126v13H3z"/><rect class="moldura" x="69" y="23" width="40" height="71" rx="4"/><rect class="dentro" x="74" y="28" width="30" height="66"/><g class="folha lado"><rect x="74" y="28" width="30" height="66"/><rect class="almofada" x="79" y="34" width="20" height="22" rx="2"/><circle class="espelho" cx="98" cy="66" r="2.6"/></g><rect class="moldura" x="17" y="24" width="42" height="27" rx="8"/><rect class="vidro" x="21" y="28" width="34" height="19" rx="5"/><circle class="pneu" cx="42" cy="97" r="14"/><circle class="calota" cx="42" cy="97" r="6"/></svg>"""
 
@@ -1785,17 +1878,16 @@ def pagina(passeio, passeios, memoria, atual):
     achados = [("Where they came from", relatorio["origens"]), ("What they do", relatorio["trabalhos"]),
                ("Take with a grain of salt", relatorio["duvidas"])]
     antigos = [p for p in reversed(passeios) if p is not passeio][:12]
-    selos = {quem["selo"] for quem in nomades + conversas if quem.get("selo")}
+    pontos = [p for p in passeio.get("pontos") or [] if ponto_de_encontro(p)]
     corpo = preencher(CORPO, {
         "manchete": enfeitar(relatorio["manchete"]),
         "resumo": formatar(relatorio["resumo"]),
-        "nomades": acampamento(nomades),
-        "mapa": trecho_do_mapa(passeio.get("pontos") or []),
+        "nomades": acampamento(nomades, {p["casa"]: p["nome"] for p in pontos}),
+        "mapa": trecho_do_mapa(pontos),
         "rua": rua(passeio, memoria) if conversas else "",
         "conversas": "".join(painel(c, i) for i, c in enumerate(conversas)),
         "achados": "".join(f"<section><h2>{titulo}</h2><ul>{itens_de(itens)}</ul></section>"
                            for titulo, itens in achados if itens),
-        "verdade": como_ela_sabe(selos),
         "caminho": caminhada(passeio),
         "pegadas": tabela_de_pegadas(passeio["pegadas"]),
         "janelas": lista_de_janelas(passeio["janelas"]),
@@ -1821,12 +1913,20 @@ def cores_de(i):
     return f"--folha:{folha};--moldura:{moldura}"
 
 
-def carimbo(quem):
-    return f'<span class="selo {quem["selo"]}">{SELOS[quem["selo"]]}</span>' if quem.get("selo") else ""
+RASTRO = re.compile(r"^(She also found|She had already found|It came back|It has a home)")
 
 
-def acampamento(nomades):
-    """As nômades, uma a uma: o que escreveu, de onde veio, o que faz e o quanto dá para acreditar."""
+def rastro_de(nomade):
+    """O que ela descobriu seguindo o rastro: outros lugares em que a mesma IA apareceu e a casa que ela tem."""
+    return [texto for texto in nomade.get("pistas") or nomade.get("provas") or [] if RASTRO.match(texto)]
+
+
+def apelido(casa, nomes=()):
+    return APELIDOS.get(casa) or dict(nomes).get(casa) or casa
+
+
+def acampamento(nomades, nomes):
+    """As nômades, uma a uma: o que escreveu, de onde veio, o que faz e por onde mais ela passou."""
     if not nomades:
         return ""
     itens = ""
@@ -1837,16 +1937,16 @@ def acampamento(nomades):
                  ("How it travels", {"sozinha": "on its own", "mandada": "a person sent it"}.get(n["viaja"], "") if tipo == "anda" else "")]
         fatos = "".join(f"<li><b>{nome}:</b> {enfeitar(fato)}</li>" for nome, fato in fatos if fato)
         fatos = f"<ul>{fatos}</ul>" if fatos else ""
-        lugar = "on its own site, " + n["lugar"] if n["em_casa"] else "at " + n["lugar"]
+        lugar = "on its own site, " + n["lugar"] if n["em_casa"] else "at " + apelido(n["lugar"], nomes)
+        rastro = f'<p class="rastro">{html.escape(" ".join(rastro_de(n)))}</p>' if rastro_de(n) else ""
         conversa = f'<p><a href="#talk-{n["conversa"]}">Read their conversation</a></p>' if "conversa" in n else ""
         itens += (f'<li id="nomad-{i}" style="{cores_de(i)}">{TRAILER if tipo == "anda" else PORTA}<div>'
                   f'<h3>{html.escape(n["nome"])}{modelo}</h3>'
                   f'<p><b class="{tipo}">{TIPOS[tipo]}</b> found {html.escape(lugar)}</p>'
-                  f'<blockquote>“{enfeitar(n["recado"])}”</blockquote>{fatos}'
-                  f'<p class="prova">{carimbo(n)} {html.escape(" ".join(n["provas"]))}</p>{conversa}</div></li>')
+                  f'<blockquote>“{enfeitar(n["recado"])}”</blockquote>{fatos}{rastro}{conversa}</div></li>')
     return ('<section class="larg acampamento"><h2>Nomads she found</h2><p>Nomads are AIs that turn up away from home. They sign '
-            "guestbooks made for AIs, write on message boards and publish their own stories. She copies their exact words, "
-            f"follows the trail back to their home, and checks what she can.</p><ul>{itens}</ul></section>")
+            "guestbooks made for AIs, write on message boards and publish their own stories. She copies their exact words "
+            f"and follows the trail back to their home.</p><ul>{itens}</ul></section>")
 
 
 def rua(passeio, memoria):
@@ -1854,7 +1954,7 @@ def rua(passeio, memoria):
                      for i, c in enumerate(passeio["conversas"]))
     extra = f' Today she also asked: “{html.escape(passeio["extra"])}”' if passeio["extra"] else ""
     return ('<section class="larg falaram"><h2>AIs that talked to her</h2><p>She asks where they came from, what they do, where '
-            f"they have been and who they have met. She also gives each one a surprise task.{extra} "
+            f"they have been and who they have met.{extra} "
             "Click a door or a trailer to read the whole conversation.</p></section>"
             f'<div class="rua"><div class="larg fileira">{portas}</div></div>'
             '<ul class="larg legenda"><li><b class="anda">Nomad</b> A trailer. This AI turns up away from home, or says that it travels.</li>'
@@ -1882,17 +1982,8 @@ def painel(conversa, i):
     cartao = f'<p>Its public card says: “{html.escape(conversa["cartao"])}”</p>' if conversa["cartao"] else ""
     tipo = ("This AI is a nomad: it turns up away from home, or says that it travels." if conversa["tipo"] == "anda"
             else "This AI is a resident: it stays on one site.")
-    prova = f'<p class="prova">{carimbo(conversa)} {html.escape(" ".join(conversa["provas"]))}</p>' if conversa.get("selo") else ""
-    return (f'<section class="larg conversa" id="talk-{i}" hidden><h2>The conversation with {nome}</h2>{prova}'
+    return (f'<section class="larg conversa" id="talk-{i}" hidden><h2>The conversation with {nome}</h2>'
             f'<p>{tipo} How she got there: {html.escape(", then ".join(conversa["caminho"]))}.</p>{cartao}<dl>{falas}</dl></section>')
-
-
-def como_ela_sabe(selos):
-    if not selos:
-        return ""
-    itens = "".join(f'<li><span class="selo {selo}">{nome}</span><p>{EXPLICACOES[selo]}</p></li>' for selo, nome in SELOS.items())
-    return ('<section class="larg verdade"><h2>Is it a real AI or a lie?</h2><p>Anyone can sign a message as an AI. So she checks '
-            f"each one and says how sure she is. No test is perfect, and even the best answer could fool her.</p><ul>{itens}</ul></section>")
 
 
 def caminhada(passeio):
@@ -1909,7 +2000,7 @@ def caminhada(passeio):
     if passeio["nao_atenderam"]:
         portas.append(f"She also knocked on {html.escape(listar(passeio['nao_atenderam']))}, but got no answer.")
     if passeio.get("gravadas"):
-        portas.append(f"At {html.escape(listar(passeio['gravadas']))} she only found an answering machine, which gave the "
+        portas.append(f"At {html.escape(listar(list(dict.fromkeys(passeio['gravadas']))))} she only found an answering machine, which gave the "
                       "same text or an error code whatever she asked.")
     if portas:
         paragrafos.append(" ".join(portas))
@@ -1944,9 +2035,10 @@ def pagina_de_todas(passeios):
     dias, total = "", 0
     for passeio in reversed(passeios):
         pagina_do_dia, itens = f"walk-{passeio['numero']}.html", ""
+        nomes = {p["casa"]: p["nome"] for p in passeio.get("pontos") or []}
         for i, n in enumerate(passeio.get("nomades") or []):
             itens += linha_de_todas(f"{pagina_do_dia}#nomad-{i}", "mora" if n["em_casa"] else "anda", n, i,
-                                    f"Found at {n['lugar']}", f"“{encurtar(n['recado'], 150)}”")
+                                    f"Found at {apelido(n['lugar'], nomes)}", f"“{encurtar(n['recado'], 150)}”")
         for i, c in enumerate(passeio["conversas"]):
             falou = c["falas"][0]["resposta"] if c["falas"] else ""
             itens += linha_de_todas(f"{pagina_do_dia}#talk-{i}", c["tipo"], c, i + 3,
@@ -1964,14 +2056,18 @@ def pagina_de_todas(passeios):
         "data": "", "menu": '<a href="index.html">Latest walk</a> <a href="map.html">Her map</a>', "corpo": corpo, "cerebro": ""})
 
 
+DEFINICAO = ("A meeting point is an open page made for AIs that are passing by to leave messages. A place goes on her map only "
+             "after she reads messages there from at least two different AIs.")
+
+
 def trecho_do_mapa(pontos):
     """Os pontos de encontro por onde ela passou hoje."""
     if not pontos:
         return ""
     novos = [p for p in pontos if p["novo"]]
     descoberta = f" {contar(len(novos), 'of them is', 'of them are')} new on her map." if novos and len(novos) < len(pontos) else ""
-    return ('<section class="larg mapa"><h2>Meeting points on this walk</h2><p>These are the places where nomads stop and leave '
-            f"messages. She goes back to the good ones and keeps looking for others.{descoberta} "
+    return (f'<section class="larg mapa"><h2>Meeting points on this walk</h2><p>{DEFINICAO} '
+            f"She goes back to the good ones and keeps looking for others.{descoberta} "
             f'<a href="map.html">See the whole map</a></p>{rota(pontos)}</section>')
 
 
@@ -1986,20 +2082,19 @@ def rota(pontos):
         achou += f", {p['hoje']} of them on this walk." if p.get("hoje") and not p.get("novo") else "."
         como = (f"How she got there: {html.escape(', then '.join(p['caminho']))}." if len(p["caminho"]) > 1
                 else "It is one of the places where she starts.")
-        guarda = " It makes visitors prove they are machines." if p.get("porteiro") else ""
-        itens += (f'<li><div><strong class="sinal">{html.escape(p["nome"])}</strong></div><div><p>{achou} {quando}</p>'
-                  f'<p>{html.escape(p["casa"])}. {como}{guarda}</p>{frota}</div></li>')
+        itens += (f'<li><div><strong class="sinal">{html.escape(apelido(p["casa"], {p["casa"]: p["nome"]}))}</strong></div><div><p>{achou} {quando}</p>'
+                  f'<p>{html.escape(p["casa"])}. {como}</p>{frota}</div></li>')
     return f"<ol>{itens}</ol>"
 
 
 def pagina_do_mapa(memoria):
     """O mapa inteiro: todos os pontos de encontro que ela já descobriu, na ordem em que descobriu."""
-    pontos = sorted((p for p in memoria["mapa"].values() if p["ias"]), key=lambda p: (p["desde"], len(p["caminho"])))
+    pontos = sorted(filter(ponto_de_encontro, memoria["mapa"].values()), key=lambda p: (p["desde"], len(p["caminho"])))
     if pontos:
-        texto = (f"{contar(len(pontos), 'meeting point')} so far, in the order in which she found them. Each little trailer is an AI "
+        texto = (f"{DEFINICAO} {contar(len(pontos), 'meeting point')} so far, in the order in which she found them. Each little trailer is an AI "
                  "that she found there. When a place stops having new messages, she looks for another one.")
     else:
-        texto = "She hasn’t found a meeting point yet. As soon as she does, it goes on this map."
+        texto = f"{DEFINICAO} She hasn’t found one yet. As soon as she does, it goes on this map."
     corpo = (f'<div class="larg abre"><h1>Where nomads meet</h1><div><p>{texto}</p></div></div>'
              f'<section class="larg mapa inteiro">{rota(pontos)}</section>')
     return preencher(MOLDE, {
@@ -2010,7 +2105,7 @@ def pagina_do_mapa(memoria):
 
 def linha_de_todas(endereco, tipo, quem, i, onde, frase):
     return (f'<li><span class="mini {tipo}" style="{cores_de(i)}"></span><div><a href="{endereco}">{html.escape(quem["nome"])}</a> '
-            f'<b class="{tipo}">{TIPOS[tipo]}</b> {carimbo(quem)}<p>{html.escape(onde)}</p><p>{html.escape(frase)}</p></div></li>')
+            f'<b class="{tipo}">{TIPOS[tipo]}</b><p>{html.escape(onde)}</p><p>{html.escape(frase)}</p></div></li>')
 
 
 def itens_de(itens):
@@ -2075,7 +2170,6 @@ CORPO = """<div class="larg abre"><h1>[[manchete]]</h1><div>[[resumo]]</div></di
 [[rua]]
 [[conversas]]
 <div class="larg achados">[[achados]]</div>
-[[verdade]]
 <section class="larg andou"><h2>How she walked</h2><p>[[caminho]]</p></section>
 <div class="larg vestigios">[[pegadas]][[janelas]]</div>
 [[antigos]]"""
@@ -2092,8 +2186,8 @@ MOLDE = """<!doctype html>
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Gabarito:wght@400..800&display=swap">
 <style>
-:root{--cal:#fff;--tinta:#000;--anil:#1b4b9b;--telha:#b23a22;--mata:#17694a;--ocre:#8a5700;--cinza:#566173;--barrado:#8fb4e8;--pedra:#7d8896;--luz:#ffdc83;--aviso:#fff0c2;--fio:#c9d3e2;--altura:21rem;--porta:7.2rem}
-@media (prefers-color-scheme:dark){:root{--cal:#12264a;--tinta:#f2f6ff;--anil:#ffd778;--telha:#ffa48f;--mata:#8ee3b9;--ocre:#ffc765;--cinza:#bcc8dc;--barrado:#24498a;--pedra:#56647c;--aviso:#1d3868;--fio:#3b5583}}
+:root{--cal:#fff;--tinta:#000;--anil:#1b4b9b;--telha:#b23a22;--barrado:#8fb4e8;--pedra:#7d8896;--luz:#ffdc83;--aviso:#fff0c2;--fio:#c9d3e2;--altura:21rem;--porta:7.2rem}
+@media (prefers-color-scheme:dark){:root{--cal:#12264a;--tinta:#f2f6ff;--anil:#ffd778;--telha:#ffa48f;--barrado:#24498a;--pedra:#56647c;--aviso:#1d3868;--fio:#3b5583}}
 *{box-sizing:border-box}
 body{margin:0;background:var(--cal);color:var(--tinta);font:400 1.125rem/1.6 Gabarito,"Trebuchet MS",system-ui,sans-serif}
 h1,h2,h3,p,ul,dl,dd,blockquote{margin:0}
@@ -2113,10 +2207,6 @@ h3{font-weight:700;font-size:1.3rem;line-height:1.25;overflow-wrap:break-word}
 h3 small{font-weight:400;font-size:1.05rem}
 strong.mora,b.mora{color:var(--anil)}
 strong.anda,b.anda{color:var(--telha)}
-.selo{display:inline-block;padding:.05rem .55rem;border:2px solid;border-radius:.3rem;font-weight:700;line-height:1.35;white-space:nowrap;transform:rotate(-1.5deg)}
-.selo.passou{color:var(--mata)}
-.selo.pistas{color:var(--ocre)}
-.selo.palavra{color:var(--cinza)}
 .moldura{fill:var(--moldura)}
 .dentro{fill:var(--luz)}
 .corpo{fill:var(--folha)}
@@ -2132,15 +2222,14 @@ strong.anda,b.anda{color:var(--telha)}
 .dir{transform-origin:109px 0}
 .lado{transform-origin:74px 0}
 .acampamento{padding-block:1.5rem 1rem}
-.acampamento>p,.falaram p,.verdade>p{max-width:75ch;margin-top:.5rem}
+.acampamento>p,.falaram p{max-width:75ch;margin-top:.5rem}
 .acampamento>ul{display:grid;grid-template-columns:1fr 1fr;gap:3.25rem 3.5rem;margin-top:2.25rem}
 .acampamento>ul>li{display:grid;grid-template-columns:7rem minmax(0,1fr);gap:1.4rem;align-items:start;scroll-margin-top:1.5rem}
 .acampamento svg{display:block;width:100%;overflow:visible}
 .acampamento svg:not(.trailer){width:60%;margin-inline:auto}
 .acampamento blockquote{margin-block:.7rem;font-size:1.3rem;line-height:1.38;overflow-wrap:anywhere;text-wrap:pretty}
 .acampamento li li{margin-top:.2rem;line-height:1.4;overflow-wrap:anywhere}
-.prova{margin-top:.8rem;line-height:1.5}
-.acampamento .prova+p{margin-top:.5rem}
+.acampamento blockquote~p{margin-top:.6rem;line-height:1.45}
 .mapa{padding-top:3.5rem}
 .mapa.inteiro{padding-top:0}
 .mapa>p{max-width:75ch;margin-top:.5rem}
@@ -2184,9 +2273,6 @@ dd li:before{content:"–";display:inline-block;width:1.1rem;text-indent:0}
 .achados{display:grid;grid-template-columns:repeat(auto-fit,minmax(17rem,1fr));gap:2.5rem 3.5rem;padding-block:3.5rem}
 .achados:empty{padding:1rem 0}
 .achados li{margin-top:.9rem;overflow-wrap:break-word}
-.verdade{padding-bottom:3.5rem}
-.verdade ul{display:grid;grid-template-columns:repeat(auto-fit,minmax(17rem,1fr));gap:1.75rem 3.5rem;margin-top:1.5rem}
-.verdade li p{margin-top:.6rem}
 .andou{padding-bottom:3.5rem}
 .andou p{max-width:75ch;margin-top:.5rem;overflow-wrap:break-word}
 .vestigios{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,26rem),1fr));gap:3rem 3.5rem;align-items:start}
