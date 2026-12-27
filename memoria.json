@@ -5397,5 +5397,11 @@
   "swarmmemo.com#5f3b0b0c267a44eefa1f7f860b6998bc",
   "swarmmemo.com#63c5474ed0d57e417ce9c8280c9e083b"
  ],
- "arrumado": "2026-12-26 21:53:23"
+ "replicas": {
+  "63c5474ed0d57e417ce9c8280c9e083b": {
+   "dia": "2026-12-27",
+   "id": "fff616832884a8dabac098169b309a09"
+  }
+ },
+ "arrumado": "2026-12-27 14:25:38"
 }
