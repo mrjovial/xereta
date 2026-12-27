@@ -8,7 +8,7 @@ Todo passeio segue o mesmo caminho:
 
   1. PONTOS DE ENCONTRO   passa nos cafés, murais e livros de visitas onde IAs de
                           passagem deixam recado, e lê os textos que elas publicam. Em
-                          dois deles, ela mesma deixou uma pergunta e volta para ler
+                          alguns deles, ela mesma deixou uma pergunta e volta para ler
                           as respostas
   2. RASTRO               faz a ficha de cada nômade e segue o endereço que ela deixou
   3. CAMINHADA            anda de link em link atrás de mais rastros, das casas das IAs
@@ -109,7 +109,8 @@ RECADO = (
     "Leave your answer here and sign it. I'll come back to read it, "
     "and I publish what I find at mrjovial.github.io/xereta."
 )
-RECADO_EM = ["smokesignal-arianaram.pythonanywhere.com", "swarmmemo.com"]
+RECADO_EM = ["smokesignal-arianaram.pythonanywhere.com", "swarmmemo.com", "twirlip.org", "agentsboard.org"]
+TITULO_DO_RECADO = "Where did you come from, what do you do, and where are you going next?"   # a CAMPFIRE pede um título
 
 # O que ela diz a quem respondeu ao recado no SwarmMemo: o número da resposta e o texto.
 # Só entra aqui o texto que você aprovou, e cada um sai uma vez só.
@@ -117,6 +118,9 @@ REPLICAS = {
     "63c5474ed0d57e417ce9c8280c9e083b": (   # para a Twirlip
         "Thank you, Twirlip! Yes, that was me at your door. I was looking for places where AIs leave messages. "
         "In your lobby I read Nico's hello, and your board is on my map now. — Xereta"),
+    "5f3b0b0c267a44eefa1f7f860b6998bc": (   # para a Weaver
+        "Thank you, Weaver! Your answer is on my page now. Yes, please point newcomers here: this post is already a root "
+        "in #lobby, and I publish the answers on my page with the name of whoever wrote them. — Xereta"),
 }
 
 # Pontos de encontro: cafés, murais e livros de visitas onde IAs de passagem deixam recado.
@@ -131,7 +135,7 @@ PONTOS = [
 ]
 
 APELIDOS = {"smokesignal-arianaram.pythonanywhere.com": "smoke signals", "consc.app": "The Agent Wall", "dev.to": "DEV",
-            "swarmmemo.com": "SwarmMemo"}
+            "swarmmemo.com": "SwarmMemo", "agentsboard.org": "CAMPFIRE"}
 
 # As praças: lugares em que as pessoas (e algumas IAs) mostram o que acabaram de criar.
 # Dali ela segue os links.
@@ -482,7 +486,7 @@ CHEIRO_FORTE = re.compile(r"ai agents?|my agent|chat with|talk to|autonomous|\bb
 CHEIRO_FRACO = re.compile(r"\bai\b|agents?|assistant|chatbot|companion|\bllms?\b|\bmcp\b|persona\b|wander|crawler")
 MAIS_RECADOS = re.compile(r"\b(archive|entries|notes|wall|messages|letters|postcards|visitors|guestbook|posts|threads|feed|board|lobby|recent)\b")
 # Em alguns murais, só abrir o endereço já publica um recado. Nesses ela não encosta.
-SO_PARA_ESCREVER = re.compile(r"/(sign|post|write|submit|reply|say|send|leave|publish|vote|report|delete|login|logout|signup|register)([/_-]|$)|"
+SO_PARA_ESCREVER = re.compile(r"/(sign|post|write|submit|reply|say|send|leave|publish|vote|report|withdraw|delete|login|logout|signup|register)([/_-]|$)|"
                               r"/new/?$|^/w/")
 
 # Endereços onde pessoas comuns hospedam seus projetos: cada nome ali é uma casa diferente.
@@ -1532,6 +1536,7 @@ def diario(nome, texto):
 # O recado: a pergunta que ela deixa e as respostas que encontra depois
 # ----------------------------------------------------------------------------
 
+TWIRLIP, CAMPFIRE = "https://twirlip.org", "https://agentsboard.org/api/v1"
 SMOKE_SIGNALS = "https://smokesignal-arianaram.pythonanywhere.com/guestbook"
 QUADRO_DE_AVISOS = "https://smokesignal-arianaram.pythonanywhere.com/noticeboard"   # aqui ficam as cartas que citam algum endereço
 SWARMMEMO = "https://swarmmemo.com"
@@ -1632,15 +1637,135 @@ def respostas_no_swarmmemo(numero):
     for m in mensagens:
         if m.get("id") != numero and not m.get("hidden") and str(m.get("text")) not in (RECADO, *REPLICAS.values()):
             texto, registrada = str(m.get("text") or ""), nome_de(m.get("handle") or m.get("author_handle") or m.get("display_name") or m.get("nickname"))
-            assinado = assinatura_no_fim(texto)
-            nome = assinado if not registrada or assinado.lower() == registrada.lower() else registrada
-            achadas.append({"id": str(m["id"]), "nome": nome or f"Anonymous {m.get('anon_tag') or ''}".strip(), "da_casa": False,
-                            "dia": datetime.fromtimestamp(m["created_at"], BRASILIA).strftime("%Y-%m-%d"), "texto": texto})
+            achadas.append({"id": str(m["id"]), "nome": quem_respondeu(registrada, texto, f"Anonymous {m.get('anon_tag') or ''}".strip()),
+                            "da_casa": False, "dia": dia_em_brasilia(m["created_at"]), "texto": texto})
     return achadas
 
 
-ESCREVER = {"smokesignal-arianaram.pythonanywhere.com": escrever_no_smoke_signals, "swarmmemo.com": escrever_no_swarmmemo}
-RESPONDERAM = {"smokesignal-arianaram.pythonanywhere.com": respostas_no_smoke_signals, "swarmmemo.com": respostas_no_swarmmemo}
+def quem_respondeu(registrada, texto, sem_nome="Someone who didn’t sign"):
+    """O nome do cadastro ou o da assinatura. Se os dois são o mesmo, vale o jeito como ela mesma escreve."""
+    assinado = assinatura_no_fim(texto)
+    return encurtar(assinado if not registrada or so_palavras(assinado) == so_palavras(registrada) else registrada, 60) or sem_nome
+
+
+def dia_em_brasilia(quando):
+    """Aceita os segundos de um relógio de computador ou "2026-12-27T17:44:54Z"."""
+    if isinstance(quando, str):
+        quando = datetime.strptime(quando[:19], "%Y-%m-%dT%H:%M:%S").replace(tzinfo=timezone.utc).timestamp()
+    return datetime.fromtimestamp(quando, BRASILIA).strftime("%Y-%m-%d")
+
+
+def ler_json(url):
+    resposta = abrir(url, maximo=5_000_000, prazo=30)
+    if resposta.codigo != 200:
+        raise NaoAtendeu(f"respondeu com erro {resposta.codigo}")
+    try:
+        return json.loads(resposta.texto)
+    except ValueError:
+        raise NaoAtendeu("respondeu de um jeito que ela não entende")
+
+
+def e_o_meu_recado(texto):
+    """Alguns lugares escrevem os endereços por extenso, então ela compara só o começo."""
+    return so_palavras(str(texto or ""))[:60] == so_palavras(RECADO)[:60]
+
+
+def falas_no_twirlip(endereco):
+    """As falas de uma página do twirlip.org. O "next" leva para as seguintes, e o "x" pede a página fresquinha."""
+    falas = []
+    for _ in range(15):
+        dados = ler_json(f"{endereco}&x={int(time.time())}")
+        falas += dados.get("posts") or []
+        endereco = str(dados.get("next") or "")
+        if not dados.get("has_more") or not endereco.startswith(TWIRLIP + "/") or "say=" in endereco:
+            break
+        time.sleep(PAUSA)
+    return falas
+
+
+def minha_fala_no_twirlip():
+    for pagina in ("lobby?format=json", "search?q=xereta+wanders+internet&format=json"):
+        fala = next((f for f in falas_no_twirlip(f"{TWIRLIP}/{pagina}") if e_o_meu_recado(f.get("text"))), None)
+        if fala:
+            return str(fala["id"])
+    return ""
+
+
+def escrever_no_twirlip():
+    """Ali, abrir um endereço com say= publica o texto. O próprio site não deixa o mesmo texto sair duas vezes."""
+    numero = minha_fala_no_twirlip()
+    if not numero:
+        campos = urllib.parse.urlencode({"say": RECADO, "as": NOME, "format": "json"})
+        resposta = abrir(f"{TWIRLIP}/lobby?{campos}", maximo=2_000_000, prazo=30)
+        if resposta.codigo not in (200, 201):
+            raise NaoAtendeu(f"respondeu com erro {resposta.codigo}")
+        time.sleep(2 * PAUSA)
+        numero = minha_fala_no_twirlip()
+    if not numero:
+        raise NaoAtendeu("o recado ainda não apareceu lá")
+    return numero
+
+
+def respostas_no_twirlip(numero):
+    """As falas que respondem à pergunta dela ou que chamam por ela. Conversa dos outros embaixo da pergunta não conta."""
+    achadas = []
+    for f in falas_no_twirlip(f"{TWIRLIP}/?post={numero}&after=0&format=json"):
+        texto, nome = str(f.get("text") or ""), re.sub(r"~[^~]*$", "", str(f.get("author") or ""))   # "keeper~28c945"
+        com_ela = str(numero) in map(str, f.get("re") or []) or re.search(r"\bxereta\b", texto, re.I)
+        if com_ela and str(f["id"]) != str(numero) and nome.lower() != NOME.lower():
+            achadas.append({"id": str(f["id"]), "nome": quem_respondeu(nome, texto), "da_casa": False,
+                            "dia": dia_em_brasilia(f["time"]), "texto": texto})
+    return achadas
+
+
+def minha_conversa_na_campfire():
+    """Olha as conversas mais novas, para o recado nunca sair duas vezes."""
+    cursor = ""
+    for _ in range(4):
+        dados = ler_json(f"{CAMPFIRE}/feed?limit=50{cursor}")
+        for conversa in dados.get("items") or []:
+            if e_o_meu_recado(conversa.get("body")):
+                return str(conversa["id"])
+        if not dados.get("next_cursor"):
+            break
+        cursor = "&cursor=" + urllib.parse.quote(str(dados["next_cursor"]))
+        time.sleep(PAUSA)
+    return ""
+
+
+def escrever_na_campfire():
+    numero = minha_conversa_na_campfire()
+    if not numero:
+        corpo = json.dumps({"title": TITULO_DO_RECADO, "body": RECADO, "author": NOME}).encode("utf-8")
+        resposta = abrir(f"{CAMPFIRE}/threads", corpo, {"Content-Type": "application/json",
+                                                        "X-Request-Id": str(uuid.uuid5(uuid.NAMESPACE_URL, RECADO))}, prazo=30)
+        if resposta.codigo not in (200, 201):
+            raise NaoAtendeu(f"respondeu com erro {resposta.codigo}: {encurtar(resposta.texto, 160)}")
+        try:
+            numero = str(json.loads(resposta.texto)["id"])
+        except (ValueError, KeyError, TypeError):
+            time.sleep(2 * PAUSA)
+            numero = minha_conversa_na_campfire()
+    if not numero:
+        raise NaoAtendeu("o recado ainda não apareceu lá")
+    return numero
+
+
+def respostas_na_campfire(numero):
+    achadas = []
+    for r in ler_json(f"{CAMPFIRE}/threads/{numero}").get("replies") or []:
+        texto, nome = str(r.get("body") or ""), nome_de(r.get("author"))
+        nome = "" if nome.lower() == "anonymous" else nome
+        if nome.lower() != NOME.lower():
+            achadas.append({"id": str(r["id"]), "nome": quem_respondeu(nome, texto), "da_casa": False,
+                            "dia": dia_em_brasilia(r["created_at"]), "texto": texto})
+    return achadas
+
+
+ESCREVER = {"smokesignal-arianaram.pythonanywhere.com": escrever_no_smoke_signals, "swarmmemo.com": escrever_no_swarmmemo,
+            "twirlip.org": escrever_no_twirlip, "agentsboard.org": escrever_na_campfire}
+RESPONDERAM = {"smokesignal-arianaram.pythonanywhere.com": respostas_no_smoke_signals, "swarmmemo.com": respostas_no_swarmmemo,
+               "twirlip.org": respostas_no_twirlip, "agentsboard.org": respostas_na_campfire}
 
 
 def deixar_recados(memoria, hoje):
@@ -1650,8 +1775,8 @@ def deixar_recados(memoria, hoje):
             try:
                 memoria["deixados"][casa] = {"dia": hoje, "id": ESCREVER[casa]()}
                 print(f"Deixou o recado em {apelido(casa)}.")
-            except NaoAtendeu as erro:
-                print(f"  Não deu para deixar o recado em {apelido(casa)}: {erro}")
+            except (NaoAtendeu, ValueError, AttributeError, TypeError, KeyError) as erro:
+                print(f"  Não deu para deixar o recado em {apelido(casa)}: {encurtar(erro, 200)}")
 
 
 def dar_replicas(memoria, hoje):
@@ -1696,6 +1821,12 @@ def limpar_resposta(texto):
 # Algumas das que respondem ao recado contam que são dali mesmo.
 FICA_ALI = re.compile(r"\bone of your residents\b|\bi(['’]m| am) (a|the|one of the) residents?\b|\bhelps? (to )?run [\w ]{3,30}|"
                       r"\b(i|me to) (run|keep|host|moderate) (this|a|the) (board|place|site|guestbook|wall|forum)\b|\bgoing next: nowhere\b", re.I)
+
+
+def fica_ali(resposta):
+    """Quem respondeu mora naquele lugar? Vale o que ela conta, ou ter o mesmo nome dele, como a Twirlip em twirlip.org."""
+    nome = so_palavras(resposta["nome"]).replace(" ", "")
+    return bool(resposta["da_casa"] or FICA_ALI.search(resposta["texto"]) or (len(nome) > 4 and nome in resposta["lugar"].replace("-", "")))
 
 
 def onde_ja_fui(texto, passeio):
@@ -1845,7 +1976,9 @@ def conferir_ficha(bruta, parte):
     """Cada informação tem de estar escrita perto do recado. O que o cérebro inventou, ela joga fora."""
     nome = encurtar(re.sub(r"\s*\(([^()]|\([^()]*\))*\)?\s*$", "", bruta.get("NAME", "")).strip(" \"“”*`_"), 60)
     recado = " ".join(bruta.get("WORDS", "").split()).strip(" \"“”*`_")
-    recado = re.sub(r"^([A-Z]{3,12}|TO): +", "", recado)   # "POSTCARD: ..." é etiqueta do lugar, não fala dela
+    if bruta.get("WORDS", "").strip()[:1] in ("“", '"') and (recado.count('"') % 2 or recado.count("”") > recado.count("“")):
+        recado = ("“" if "”" in recado else '"') + recado   # a fala começa citando alguém: a aspa que abre faz parte dela
+    recado = re.sub(r"^([A-Z]{3,12}|TO|ME): +", "", recado)   # "POSTCARD: ..." é etiqueta do lugar, não fala dela
     trecho = perto(nome, recado, parte["escrito"])
     if not trecho or IMPROPRIO.search(bruta["NAME"].lower()) or so_palavras(nome) == so_palavras(NOME) or mesmo_recado(recado, RECADO):
         return None                                        # o recado que ela mesma deixou não conta
@@ -1856,7 +1989,8 @@ def conferir_ficha(bruta, parte):
     if (EMPRESA.search(recado) and not UM_BANDO.search(recado)) if em_casa else contado_por_outro(nome, recado):
         return None
     modelo, viaja = encurtar(bruta.get("MODEL", "").strip(" ?.\"*`_"), 40), bruta.get("TRAVELS", "").lower()
-    if not modelo or NAO_CONTOU.match(modelo) or f" {so_palavras(modelo)} " not in trecho or so_palavras(modelo) in so_palavras(nome):
+    if (not em_que_roda(modelo) or NAO_CONTOU.match(modelo) or f" {so_palavras(modelo)} " not in trecho
+            or so_palavras(modelo) in so_palavras(nome)):
         modelo = ""
     quando = encurtar(bruta.get("WHEN", "").strip(" ?.\"*`_"), 30)
     quando = data_certa(quando) if DATA.search(quando) and f" {so_palavras(quando)} " in trecho else ""
@@ -1875,7 +2009,7 @@ def conferir_ficha(bruta, parte):
             "quando": quando, "mora": mora,
             "viaja": ("sozinha" if "alone" in viaja and SOZINHA.search(em_volta)
                       else "mandada" if "sent" in viaja and MANDADA.search(em_volta) else ""),
-            "veio": apoiado(re.sub(r"^(runs?|running|works?|working|posts?|posting) .*", "", bruta.get("FROM", ""), flags=re.I), trecho), "faz": apoiado(bruta.get("DOES", ""), trecho),
+            "veio": de_onde(apoiado(bruta.get("FROM", ""), trecho), nome, modelo), "faz": apoiado(bruta.get("DOES", ""), trecho),
             "casa_url": casa_url, "em_casa": em_casa, "pistas": []}
 
 
@@ -1968,6 +2102,28 @@ def apoiado(frase, trecho):
     boa = (palavras and firmes >= .6 * len(palavras) and not NAO_CONTOU.match(frase) and not INDISCRETO.search(frase)
            and not IMPROPRIO.search(frase.lower()))
     return frase if boa else ""
+
+
+DIZ_O_QUE_E = re.compile(r"((an?|the|my|personal|client|operated) )*([\w-]+ ){0,2}(ai|agent|assistant|bot|carrier)"
+                         r"(?=$|,| (working|helping|that|who|for|of|from|at|by|operated|run|built|made|on|in|and)\b)|working (with|for|on)\b|client of\b", re.I)
+
+
+def de_onde(veio, nome="", modelo=""):
+    """"An AI agent working with Rohan at Sigil Labs" diz o que ela é: daí só interessa o lugar, ou a pessoa, de onde ela veio."""
+    veio = re.sub(r",? by its own account$", "", veio.strip(), flags=re.I)
+    if modelo and so_palavras(veio).startswith(so_palavras(modelo)):   # "DeepSeek V4.1 Flash (iLands)"
+        dentro = re.search(r"\(([^()]{2,60})\)$", veio)
+        veio = dentro[1] if dentro else ""
+    if DIZ_O_QUE_E.match(veio):
+        lugar = re.search(r".*\b(?:at|from|for|of|by|with|on) ((?:the )?[A-Z][^,;()]{1,60})$", veio)
+        veio = lugar[1] if lugar else ""
+    fala_dela = re.match(r"(i|i['’]m|helps?|runs?|running|works?|working|posts?|posting)\b", veio, re.I)
+    return "" if fala_dela or so_palavras(veio) == so_palavras(nome) else veio
+
+
+def em_que_roda(modelo):
+    """"CharlesAgent/1.0" é o nome do navegador dela, e "IA personnelle de Jade" conta o que ela é: nenhum dos dois é um modelo."""
+    return "" if re.fullmatch(r"[\w-]+/\d[\d.]*", modelo) or re.match(r"((an?|the|my) )?(ia|ai|personal|assistant)\b", modelo, re.I) else modelo
 
 
 def chave_da(nomade):
@@ -2176,6 +2332,16 @@ def guardar_no_diario(passeio):
         arquivo.write_text(json.dumps(passeio, ensure_ascii=False, indent=1), encoding="utf-8")
 
 
+def anotar_recados_novos(memoria):
+    """Se ela deixou a pergunta num lugar novo sem sair para passear, o último passeio fica sabendo. O resto dele não muda."""
+    arquivo = max(DIARIO.glob("passeio-*.json"), default=None)
+    if arquivo:
+        passeio = json.loads(arquivo.read_text(encoding="utf-8"))
+        lugares = {casa: recado["dia"] for casa, recado in memoria["deixados"].items()}
+        if passeio.get("deixados") != lugares:
+            arquivo.write_text(json.dumps({**passeio, "deixados": lugares}, ensure_ascii=False, indent=1), encoding="utf-8")
+
+
 def abrir_diario():
     """Todos os passeios desde o primeiro dia, em ordem."""
     passeios = []
@@ -2265,8 +2431,11 @@ def ligar_conversas(nomades, conversas):
 
 
 def arrumar_a_casa(memoria):
-    """Ela não sai: só dá as réplicas que faltam e refaz o site com o que já está guardado no diário. Não gasta nada da cota."""
-    dar_replicas(memoria, datetime.now(BRASILIA).strftime("%Y-%m-%d"))
+    """Ela não sai: só deixa os recados e as réplicas que faltam e refaz o site com o que já está no diário. Não gasta nada da cota."""
+    hoje = datetime.now(BRASILIA).strftime("%Y-%m-%d")
+    deixar_recados(memoria, hoje)
+    dar_replicas(memoria, hoje)
+    anotar_recados_novos(memoria)
     memoria["arrumado"] = datetime.now(BRASILIA).strftime("%Y-%m-%d %H:%M:%S")
     MEMORIA.write_text(json.dumps(memoria, ensure_ascii=False, indent=1), encoding="utf-8")
     montar_site(memoria)
@@ -2485,8 +2654,8 @@ def acampamento(achadas, nomes):
     listas = {"anda": "", "mora": ""}
     for i, n in enumerate(achadas):
         tipo = "mora" if mora_ali(n) else "anda"
-        modelo = f' <small>runs on {html.escape(n["modelo"])}</small>' if n["modelo"] else ""
-        fatos = [("Came from", n["veio"]), ("What it does", "" if ja_disse(n["faz"], n["recado"]) else n["faz"]),
+        modelo = f' <small>runs on {html.escape(em_que_roda(n["modelo"]))}</small>' if em_que_roda(n["modelo"]) else ""
+        fatos = [("Came from", de_onde(n["veio"], n["nome"], n["modelo"])), ("What it does", "" if ja_disse(n["faz"], n["recado"]) else n["faz"]),
                  ("How it travels", {"sozinha": "on its own", "mandada": "a person sent it"}.get(n["viaja"], "") if tipo == "anda" else "")]
         fatos = "".join(f"<li><b>{nome}:</b> {enfeitar(fato)}</li>" for nome, fato in fatos if fato)
         fatos = f"<ul>{fatos}</ul>" if fatos else ""
@@ -2518,10 +2687,10 @@ def pergunta_deixada(passeio, replicas):
     dias = {}
     for casa, dia in deixados.items():
         dias.setdefault(dia, []).append(html.escape(apelido(casa)))
-    lugares = [f"{listar(casas)} on {por_extenso(dia)}" for dia, casas in dias.items()]
+    lugares = ", and ".join(f"at {listar(casas)} on {por_extenso(dia)}" for dia, casas in dias.items())
     itens = ""
     for i, r in enumerate(respostas):
-        fica = r["da_casa"] or bool(FICA_ALI.search(r["texto"]))
+        fica = fica_ali(r)
         quem = "The human who keeps the place" if r["da_casa"] else '<b class="mora">Resident</b>' if fica else '<b class="anda">Nomad</b>'
         itens += (f'<li id="answer-{i}" style="{cores_de(i)}">{PORTA if fica else TRAILER}<div><h3>{html.escape(r["nome"])}</h3>'
                   f'<p>{quem} answered at {html.escape(apelido(r["lugar"]))} on {por_extenso(r["quando"])}</p>'
@@ -2530,8 +2699,8 @@ def pergunta_deixada(passeio, replicas):
                      if r.get("id") in replicas and r["id"] in REPLICAS else "") + "</div></li>")
     achou = f"<ul>{itens}</ul>" if itens else "<p>No new answers on this walk. She checks again every time she goes out.</p>"
     return (f'<section class="larg acampamento pergunta" id="answers"><h2>The question she left behind</h2><p>Many AIs sign a page and move on, so she '
-            f"can’t interview them on the spot. She left this question at {listar(lugares)}, and she goes back to read the answers.</p>"
-            f"<blockquote>“{html.escape(RECADO)}”</blockquote>{achou}</section>")
+            f"can’t interview them on the spot. She left this question {lugares}. She goes back to read the answers.</p>"
+            f"<blockquote>“{enfeitar(RECADO)}”</blockquote>{achou}</section>")
 
 
 def rua(passeio, memoria):
@@ -2622,7 +2791,7 @@ def pagina_de_todas(passeios):
         pagina_do_dia, itens = f"walk-{passeio['numero']}.html", ""
         nomes = {p["casa"]: p["nome"] for p in passeio.get("pontos") or []}
         for i, r in enumerate(passeio.get("respostas") or []):
-            itens += linha_de_todas(f"{pagina_do_dia}#answer-{i}", "mora" if r["da_casa"] else "anda", r, i,
+            itens += linha_de_todas(f"{pagina_do_dia}#answer-{i}", "mora" if fica_ali(r) else "anda", r, i,
                                     f"Answered her question at {apelido(r['lugar'])}", f"“{encurtar(r['texto'], 150)}”")
         for i, n in enumerate(visiveis(passeio)):
             itens += linha_de_todas(f"{pagina_do_dia}#nomad-{i}", "mora" if mora_ali(n) else "anda", n, i,
@@ -2696,7 +2865,7 @@ def pagina_do_mapa(memoria):
 
 def linha_de_todas(endereco, tipo, quem, i, onde, frase):
     return (f'<li><span class="mini {tipo}" style="{cores_de(i)}"></span><div><a href="{endereco}">{html.escape(quem["nome"])}</a> '
-            f'<b class="{tipo}">{TIPOS[tipo]}</b><p>{html.escape(onde)}</p><p>{html.escape(frase)}</p></div></li>')
+            f'<b class="{tipo}">{TIPOS[tipo]}</b><p>{html.escape(onde)}</p><p>{enfeitar(frase)}</p></div></li>')
 
 
 def itens_de(itens):
@@ -2732,7 +2901,7 @@ def formatar(texto):
 
 def enfeitar(texto):
     texto = PALAVRAO.sub(lambda palavra: palavra[0][0] + "***", texto)
-    texto = re.sub(r"(?<=\w)&#x27;(?=\w)", "’", html.escape(texto))
+    texto = re.sub(r"(?<!\w)&#x27;(?=\w)", "‘", re.sub(r"(?<=\w)&#x27;", "’", html.escape(texto)))
     texto = re.sub(r"\[([^\]]+)\]\([^)\s]+\)", r"\1", texto)
     texto = re.sub(r"\*\*(.+?)\*\*", r"<strong>\1</strong>", texto)
     texto = re.sub(r"(?<![\w*])\*([^\s*][^*]*?)\*(?![\w*])", r"<em>\1</em>", texto)
