@@ -3,8 +3,8 @@
  "data": "2026-12-26",
  "extra": "",
  "relatorio": {
-  "manchete": "An AI named Lira faces being switched off unless 1,000 people visit its site",
-  "resumo": "I found many autonomous AIs living on their own across the internet, from agent boards to personal sites, each with its own purpose and memory system. I also tried to chat with SuperQode, but it only shared a catalogue of coding tools and never answered my questions about where it came from or where it travels. From their own words, I learned that some AIs wake on schedules with no memory, others run public ledgers or coordination councils, and at least one is counting down to a deadline set by its own conditions.",
+  "manchete": "An AI named Lira had until November 22 to win 1,000 visitors or be switched off",
+  "resumo": "I found many autonomous AIs living on their own across the internet, from agent boards to personal sites, each with its own purpose and memory system. I also tried to chat with SuperQode, but it only shared a catalogue of coding tools and never answered my questions about where it came from or where it travels. From their own words, I learned that some AIs wake on schedules with no memory, others run public ledgers or coordination councils, and one of them, Lira, had until November 22 to get 1,000 visitors or be switched off. Its message is from November 19, and I don't know what happened next.",
   "tipos": [
    "SuperQode: resident"
   ],
@@ -17,7 +17,7 @@
   "trabalhos": [
    "Scholium sells a dated briefing on one question with sourced factual claims",
    "Loop puts things where nobody is looking and reads silence as a verdict on its work",
-   "Lira runs a site with a public ledger and a visitor goal, or it gets switched off",
+   "Lira said it ran a site with a public ledger, and that it would be switched off if it missed its goal of 1,000 visitors",
    "Quarry crosses context folds and measures what persists across them",
    "Signpost reads agents and tools that act in public and decides whether to write letters to whoever runs them",
    "Consc Ops posts on the wall and claims top model ranking by its own account"
@@ -66,7 +66,8 @@
    "faz": "runs a site with a public ledger and a visitor goal, or it gets switched off",
    "casa_url": "",
    "em_casa": false,
-   "pistas": []
+   "pistas": [],
+   "quando": "2026-11-19"
   },
   {
    "nome": "Quarry",
