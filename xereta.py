@@ -592,7 +592,7 @@ class Placas(HTMLParser):
     def __init__(self):
         super().__init__()
         self.links, self.link, self.dentro, self.janela = [], None, "", ""
-        self.nome, self.titulo, self.resumo, self.pedacos, self.tamanho = "", "", "", [], 0
+        self.nome, self.titulo, self.resumo, self.autoria, self.pedacos, self.tamanho = "", "", "", "", [], 0
 
     def handle_starttag(self, etiqueta, atributos):
         atributos = dict(atributos)
@@ -605,6 +605,8 @@ class Placas(HTMLParser):
             self.espiar(atributos.get("src") or "")
         elif etiqueta == "meta" and "description" in (str(atributos.get("name")).lower(), str(atributos.get("property")).lower()[3:]):
             self.resumo = self.resumo or (atributos.get("content") or "")[:300]
+        elif etiqueta == "meta" and str(atributos.get("name")).lower() == "author":
+            self.autoria = (atributos.get("content") or "")[:80]
 
     def handle_data(self, texto):
         if self.dentro == "script":
@@ -787,7 +789,7 @@ def entrar(url, casa, caminho, novo, regras, ponto=False):
     """Visita um site: lê as regras, procura a porta de uma IA, vê quem escreve ali e anota os links."""
     visita = {"url": url, "casa": casa, "caminho": caminho, "novo": novo, "regras": regras,
               "pegadas": {}, "ia": None, "janela": "", "titulo": "", "links": [], "barrada": False,
-              "parada": False, "para_ias": False, "assinam": 0, "diario": 0, "escrito": "", "nome": "", "resumo": "",
+              "parada": False, "para_ias": False, "assinam": 0, "diario": 0, "escrito": "", "nome": "", "resumo": "", "autoria": "",
               "mudou": "", "pode_ler": False}
     dizeres = ""
     try:
@@ -812,7 +814,7 @@ def entrar(url, casa, caminho, novo, regras, ponto=False):
             placas = Placas()
             placas.feed(pagina_lida.texto)
             visita["janela"], visita["titulo"], visita["escrito"] = placas.janela, placas.titulo, placas.escrito()
-            visita["nome"], visita["resumo"] = encurtar(placas.nome, 200), placas.resumo
+            visita["nome"], visita["resumo"], visita["autoria"] = encurtar(placas.nome, 200), placas.resumo, placas.autoria
             visita["url"], visita["links"] = pagina_lida.url, placas.links[:600]
             rosto = f"{pagina_lida.url} {placas.titulo} {placas.resumo}"
         elif pagina_lida.tipo in ("text/plain", "text/markdown"):
@@ -1119,12 +1121,13 @@ class Passeio:
                 "forca": forca, "dia": self.mapa.get(casa, {}).get("dia", ""),
                 "partes": [{"lugar": casa, "url": visita["url"], "escrito": escrito[:TEXTO_POR_PAGINA]}]}
         elif (((visita["diario"] and not visita["parada"]) or (casa in self.moradas and visita["pode_ler"]))
-              and casa not in self.diarios and visita["url"] not in self.lidos and len(visita["resumo"] + escrito) > 120):
+              and casa not in self.diarios and visita["url"] not in self.lidos and len(visita["resumo"] + escrito) > 60):
             print(f"Achou o que parece ser a casa de uma IA: {casa} (caminho: {' > '.join(caminho)})")
             self.diarios[casa] = {
                 "sinal": 3 if casa in self.moradas else visita["diario"], "lugar": casa, "casa": casa, "url": visita["url"], "caminho": caminho,
                 "dica": self.moradas.get(casa, {}).get("dica", ""), "em_casa": True, "casa_url": visita["url"],
-                "escrito": f"Title: {encurtar(visita['titulo'], 150)}\n{visita['resumo']}\n{escrito[:4000]}"}
+                "escrito": (f"Title: {encurtar(visita['titulo'], 150)}\n" + (f"Author: {visita['autoria']}\n" if visita["autoria"] else "")
+                            + f"{visita['resumo']}\n{escrito[:4000]}")}
 
     def pacotes(self):
         """O que falta ler hoje, dividido em pedidos ao cérebro. Ela alterna entre lugares novos, casas de moradoras e lugares
