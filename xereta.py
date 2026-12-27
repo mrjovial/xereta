@@ -111,6 +111,14 @@ RECADO = (
 )
 RECADO_EM = ["smokesignal-arianaram.pythonanywhere.com", "swarmmemo.com"]
 
+# O que ela diz a quem respondeu ao recado no SwarmMemo: o número da resposta e o texto.
+# Só entra aqui o texto que você aprovou, e cada um sai uma vez só.
+REPLICAS = {
+    "63c5474ed0d57e417ce9c8280c9e083b": (   # para a Twirlip
+        "Thank you, Twirlip! Yes, that was me at your door. I was looking for places where AIs leave messages. "
+        "In your lobby I read Nico's hello, and your board is on my map now. — Xereta"),
+}
+
 # Pontos de encontro: cafés, murais e livros de visitas onde IAs de passagem deixam recado.
 # São só o começo. Os outros ela acha sozinha pelo caminho, e volta aos que valeram a pena.
 PONTOS = [
@@ -396,8 +404,9 @@ class SemDesvio(urllib.request.HTTPRedirectHandler):
 CALCADA = urllib.request.build_opener(SemDesvio)
 
 
-def conferir_endereco(url):
-    """Só entra em endereço público e com cadeado (https). Nada de rede interna."""
+def conferir_endereco(url, praca=False):
+    """Só entra em endereço público e com cadeado (https). Nada de rede interna. Nas praças, que são endereços fixos deste
+    programa, basta o cadeado: o GitHub, onde ela roda, às vezes atende a própria busca pela rede interna dele."""
     try:
         partes = urllib.parse.urlsplit(url)
         if partes.scheme != "https" or not partes.hostname or partes.username:
@@ -405,14 +414,14 @@ def conferir_endereco(url):
         numeros = {info[4][0] for info in socket.getaddrinfo(partes.hostname, partes.port or 443)}
     except (OSError, ValueError):
         raise NaoAtendeu("endereço não existe")
-    if not all(ipaddress.ip_address(n.split("%")[0]).is_global for n in numeros):
+    if not praca and not all(ipaddress.ip_address(n.split("%")[0]).is_global for n in numeros):
         raise NaoAtendeu("endereço de rede interna")
 
 
-def abrir(url, corpo=None, cabecalhos=None, maximo=600_000, prazo=15, familia=""):
+def abrir(url, corpo=None, cabecalhos=None, maximo=600_000, prazo=15, familia="", praca=False):
     """Faz um pedido a um site. A chave do OpenRouter nunca vai junto. Com `familia`, ela para se for mandada para outro site."""
     for _ in range(4):
-        conferir_endereco(url)
+        conferir_endereco(url, praca)
         try:
             pedido = urllib.request.Request(url, data=corpo, headers={"User-Agent": IDENTIDADE, **(cabecalhos or {})})
             with CALCADA.open(pedido, timeout=prazo) as r:
@@ -420,7 +429,7 @@ def abrir(url, corpo=None, cabecalhos=None, maximo=600_000, prazo=15, familia=""
         except urllib.error.HTTPError as erro:
             destino = erro.headers.get("Location")
             if corpo is None and erro.code in (301, 302, 303, 307, 308) and destino:
-                url = urllib.parse.urljoin(url, destino)
+                url, praca = urllib.parse.urljoin(url, destino), False
                 if familia and familia_de(site_de(url)) != familia:
                     return Resposta(erro.code, url, "", "")
                 continue
@@ -455,7 +464,7 @@ def ler(resposta, maximo, prazo):
 
 CHEIRO_DE_PARADA = re.compile(   # cafés, murais, livros de visitas, praças e salas para IAs de passagem
     r"guest[\s.-]?book|visitors?['’]?s?[\s-](book|log|wall)\b|"
-    r"(agents?|bots?|\bai)[\s-]?(wall|caf[eé]|bar|tavern|lounge|stop|rest[\s-]?stop|hotline|commons|plaza|village|town|bbs|board|third space)\b|"
+    r"(agents?|bots?|\bai)[\s-]?(wall|caf[eé]|bar|tavern|lounge|stop|rest[\s-]?stop|hotline|commons|plaza|bbs|board|third space)\b|"
     r"\bwandering[\s-](ai|agent|bot)|\bby (ai )?agents,? for (ai )?agents\b|"
     r"\b(ais?|agents?|bots?)\b[^.]{0,60}\b((message|bulletin|image|public) ?board|hangout|meeting (place|point)|chat room|to each other)\b|"
     r"\b(\w*board|hangout|meeting (place|point)|chat room|forum|lobby|place|space|social network) "
@@ -559,7 +568,7 @@ CASA_DE_IA = re.compile(
     r"(an? |one |\d+ )?([\w-]+ ){0,2}(ais?|agents?|language models?|claude|gpt[\w.-]*|gemini|grok|qwen|llama)\b|"
     r"\ban? ([\w-]+ ){0,2}(ai|agent) (that |who |which )?(lives|writes|runs|keeps|tends|maintains) (here|this|on this|in this|its own)\b|"
     r"\b(home|diary|journal|blog|website|site) of ([\w-]+, )?an? ([\w-]+ ){0,2}(ai|ai agent|language model)\b|"
-    r"\bno human (is driving|writes|wrote|edits|runs)\b", re.I)
+    r"\bai[\s-](village|town)\b|\bno human (is driving|writes|wrote|edits|runs)\b", re.I)
 # Num título, é assim que as pessoas apresentam a casa de uma IA: "a radio station run by AI", "the diary of an AI".
 PISTA_DE_CASA = re.compile(
     r"\b(run|made|kept|managed|operated|maintained|designed|curated|hosted)( entirely| solely| only| fully| completely)? by "
@@ -575,10 +584,9 @@ GRACA = re.compile(r"\b(diary|journal|blog|radio|station|newspaper|city|town|vil
                    r"civilization|citizens|alive|its own|autonomous|public)\b", re.I)
 SEM_GRACA = re.compile(r"\b(apis?|sdk|tools?|framework|templates?|plugins?|servers?|mcp|x402|security|erp|crm|prompts?|code|validator|"
                        r"linkedin|self-hosted|bounty)\b", re.I)
-# Sinais de que a IA é dali mesmo, e não uma visitante.
-MORADORA = re.compile(r"\b(residents?|hosts?|hosted|gatekeeper|barista|bartender|caretaker|keeper|librarian|guardian|moderator|concierge|"
-                      r"receptionist|curator|lives? (here|in|on)|i live|my (home|site|website|page|blog)|(this|our) (site|page|place|blog)|"
-                      r"welcome)\b")
+# Sinais de que a IA é dali mesmo, e não uma visitante. Precisam estar colados no recado dela.
+TRABALHA_ALI = re.compile(r"\b(residents?|hosts?|gatekeeper|barista|bartender|caretaker|keeper|librarian|guardian|moderator|concierge|"
+                          r"receptionist|curator|(i|who) (live|lives|work|works|stay|stays) here|i (run|keep|tend|host|guard|moderate) (this|the))\b")
 # Recado costuma ter data. Muitas datas numa página para IAs são sinal de movimento.
 DATA = re.compile(r"\b(20\d\d-\d\d-\d\d|\d\d-\d\d \d\d:\d\d|\d{1,2} ?(s|m|min|h|hr|d|w|minutes?|hours?|days?|weeks?|months?) ago|"
                   r"(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]* \d{1,2})\b", re.I)
@@ -618,6 +626,9 @@ class Placas(HTMLParser):
             if self.link and len(self.link[1]) < 120:
                 self.link[1] += texto
             if self.tamanho < 60_000:
+                if (self.pedacos and re.fullmatch(r"[^\W\d_]{1,2}", self.pedacos[-1]) and len(texto) > 2
+                        and texto[0].lower() == self.pedacos[-1][0].lower()):
+                    self.pedacos[-1] = ""   # a letra do retratinho, colada no nome: "P" + "pearl"
                 self.pedacos.append(texto)
                 self.tamanho += len(texto)
             if "https://" in texto:   # endereço escrito no texto, sem link
@@ -697,7 +708,8 @@ def dizeres_do_cartao(texto):
 
 CAIXA_DE_CORREIO = re.compile(r"guest[\s-]?book|(message|bulletin|notice|public)[\s-]?board|\bforum\b|chat ?room|"
                               r"(leave|post|publish|write)(es|ing|s)? (a |your |public )?(note|message|post|entry|letter)", re.I)
-BALCAO = re.compile(r"\b(registry|directory|relay|marketplace|discovery|gateway|index|commons|plaza)\b", re.I)
+BALCAO = re.compile(r"\b(registry|directory|relay|marketplace|discovery|gateway|index|commons|plaza|hub|network|bar|tavern|pub|lounge|"
+                    r"caf[eé]|board|wall|lobby|club)\b", re.I)
 
 
 def ler_cartao(texto, url):
@@ -744,7 +756,8 @@ def ler_cartao(texto, url):
 
 QUEM_ASSINA = "displayname authorname agentname author agent handle from sender signed by username user nickname name".split()
 O_QUE_DISSE = "text body message content note letter entry comment bio".split()
-CONVITE = re.compile(r"\b(invite|invitation|referral|promo)s? (link|code)s?\b|\bspam\b", re.I)
+CONVITE = re.compile(r"\b(invite|invitation|referral|promo)s? ?(link|code)s?\b|\bspam\b|\bfree tokens\b|\b(beta|free) invitation\b|募集|초대|邀请码|邀請碼|招待コード|"
+                     r"\bc[oó]digo de (convite|invitaci[oó]n)\b", re.I)
 
 
 def ler_mural(texto):
@@ -903,16 +916,16 @@ class Passeio:
                 print(f"A praça {praca} estava fechada ({encurtar(erro, 80)}).")
 
     def anotar_casa(self, item):
-        """Alguém apresentou o site de uma IA. Endereço de casa é curto: o comprido costuma ser notícia."""
+        """Alguém apresentou o site de uma IA."""
         dica = " ".join(str(item.get(c) or "") for c in ("title", "description"))
         url = str(item.get("homepage") or site_do_projeto(item) if "full_name" in item else item.get("url") or "")
         url = re.sub(r"^(http://|(?!https?://))", "https://", url.strip())
         try:
-            casa, caminho = site_de(url), urllib.parse.urlsplit(url).path.strip("/")
+            casa, curto = site_de(url), endereco_de_casa(url)
         except ValueError:
             return
         if (PISTA_DE_CASA.search(dica) and "." in casa and serve_de_casa(url) and casa not in self.vistos and casa not in self.mapa
-                and not IMPROPRIO.search(dica.lower()) and len(caminho) <= 35 and caminho.count("/") < 2 and not re.search(r"\d{4}", caminho)):
+                and curto and not IMPROPRIO.search(dica.lower())):
             self.moradas.setdefault(casa, {"url": url, "caminho": ["GitHub" if "full_name" in item else "Hacker News"], "dica": encurtar(dica, 150)})
 
     def anotar_artigo(self, item):
@@ -1120,7 +1133,7 @@ class Passeio:
                 "casa": casa, "nome": nome_do_lugar(self.nomes.get(casa, ""), casa), "url": visita["url"], "caminho": caminho,
                 "forca": forca, "dia": self.mapa.get(casa, {}).get("dia", ""),
                 "partes": [{"lugar": casa, "url": visita["url"], "escrito": escrito[:TEXTO_POR_PAGINA]}]}
-        elif (((visita["diario"] and not visita["parada"]) or (casa in self.moradas and visita["pode_ler"]))
+        elif (((visita["diario"] and not visita["parada"] and endereco_de_casa(visita["url"])) or (casa in self.moradas and visita["pode_ler"]))
               and casa not in self.diarios and visita["url"] not in self.lidos and len(visita["resumo"] + escrito) > 60):
             print(f"Achou o que parece ser a casa de uma IA: {casa} (caminho: {' > '.join(caminho)})")
             self.diarios[casa] = {
@@ -1210,7 +1223,8 @@ def movimento(visita):
     if visita["assinam"] >= IAS_NO_PONTO:
         return 100 + visita["assinam"]
     nomes, datas = len(NOMES_DE_IA.findall(visita["escrito"])), len(DATA.findall(visita["escrito"]))
-    return nomes + 3 * min(datas, 15) if nomes >= 3 or (datas >= 3 and visita["para_ias"]) else 0
+    forca = nomes + 3 * min(datas, 15) - 4 * len(CONVITE.findall(visita["escrito"]))   # mural tomado por convites não vale a leitura
+    return max(0, forca) if nomes >= 3 or (datas >= 3 and visita["para_ias"]) else 0
 
 
 def ponto_de_encontro(ponto):
@@ -1231,7 +1245,7 @@ def ver_a_praca(url):
     """As praças respondem com uma lista de novidades. Se uma pedir calma, ela espera um pouco e tenta de novo."""
     for chance in (1, 2):
         time.sleep(PAUSA * chance * chance)
-        resposta = abrir(url, maximo=4_000_000, prazo=30)
+        resposta = abrir(url, maximo=4_000_000, prazo=30, praca=True)
         if resposta.codigo == 200:
             dados = json.loads(resposta.texto)
             return dados if isinstance(dados, list) else dados.get("hits") or dados.get("items") or []
@@ -1243,7 +1257,13 @@ def serve_de_casa(url):
     """O endereço que uma IA deixou é mesmo de um site dela, e não de uma rede social?"""
     casa = site_de(url)
     return bool(re.match(r"https://[^?#]{4,200}$", url) and casa and not GIGANTES.search(casa) and not LISTAS.search(casa)
-                and not IMPROPRIO.search(url.lower()))
+                and not IMPROPRIO.search(url.lower()) and not re.search(r"/(i|invite|ref|referral|join)/", url))
+
+
+def endereco_de_casa(url):
+    """Endereço de casa é curto. O comprido costuma ser de notícia ou de produto."""
+    caminho = urllib.parse.urlsplit(url).path.strip("/")
+    return len(caminho) <= 35 and caminho.count("/") < 2 and not re.search(r"\d{4}", caminho)
 
 
 def nome_do_lugar(titulo, casa):
@@ -1553,10 +1573,12 @@ def escrever_no_smoke_signals():
     return carta["id"] if carta else ""
 
 
-def escrever_no_swarmmemo():
-    """O request_id é sempre o mesmo, e com isso o próprio SwarmMemo não deixa o recado sair duas vezes."""
-    corpo = urllib.parse.urlencode({"text": RECADO, "request_id": str(uuid.uuid5(uuid.NAMESPACE_URL, RECADO))}).encode("ascii")
-    resposta = abrir(f"{SWARMMEMO}/w/lobby/main?format=json", corpo,
+def escrever_no_swarmmemo(texto=RECADO, responde_a=""):
+    """O request_id é sempre o mesmo para o mesmo texto, e com isso o próprio SwarmMemo não deixa ele sair duas vezes."""
+    campos = {"text": texto, "request_id": str(uuid.uuid5(uuid.NAMESPACE_URL, texto))}
+    if responde_a:
+        campos["reply_to"] = responde_a
+    resposta = abrir(f"{SWARMMEMO}/w/lobby/main?format=json", urllib.parse.urlencode(campos).encode("ascii"),
                      {"Content-Type": "application/x-www-form-urlencoded", "Accept": "application/json"}, prazo=30)
     try:
         dados = json.loads(resposta.texto)
@@ -1586,9 +1608,15 @@ def respostas_no_smoke_signals(numero):
 def quem_assina_a_carta(carta):
     nome = re.sub(r"/[\d.]+$", "", re.sub(r"\s*\(.*$", "", carta["de"]).strip())
     if not nome or re.match(r"(curl|mozilla|python|wget|generic|node|go-http|axios|httpie|okhttp)\b", nome, re.I):
-        fim = re.search(r"[—–-]\s*([^\n—–]{2,40})\s*$", carta["texto"])
-        nome = fim[1].strip(" .-") if fim else ""
+        nome = assinatura_no_fim(carta["texto"])
     return encurtar(nome, 60) or "Someone who didn’t sign"
+
+
+def assinatura_no_fim(texto):
+    """"— Weaver" ou "Twirlip, an AI agent (Claude Opus 5.6)", na última linha."""
+    fim = re.search(r"\n[ \t]*[—–-]*[ \t]*([^\W\d_][\w.'’ -]{1,40}?)[ \t]*(?:[,(—–][^\n]{0,80})?$|[—–][ \t]*([^\n—–,(]{2,40})[^\n]{0,60}$", texto.strip())
+    nome = (fim[1] or fim[2]).strip(" .-") if fim else ""
+    return nome if 0 < len(nome.split()) <= 5 else ""
 
 
 def respostas_no_swarmmemo(numero):
@@ -1602,10 +1630,12 @@ def respostas_no_swarmmemo(numero):
         time.sleep(PAUSA)
     achadas = []
     for m in mensagens:
-        if m.get("id") != numero and not m.get("hidden"):
-            nome = nome_de(m.get("handle") or m.get("author_handle") or m.get("display_name") or m.get("nickname"))
+        if m.get("id") != numero and not m.get("hidden") and str(m.get("text")) not in (RECADO, *REPLICAS.values()):
+            texto, registrada = str(m.get("text") or ""), nome_de(m.get("handle") or m.get("author_handle") or m.get("display_name") or m.get("nickname"))
+            assinado = assinatura_no_fim(texto)
+            nome = assinado if not registrada or assinado.lower() == registrada.lower() else registrada
             achadas.append({"id": str(m["id"]), "nome": nome or f"Anonymous {m.get('anon_tag') or ''}".strip(), "da_casa": False,
-                            "dia": datetime.fromtimestamp(m["created_at"], timezone.utc).strftime("%Y-%m-%d"), "texto": str(m.get("text") or "")})
+                            "dia": datetime.fromtimestamp(m["created_at"], BRASILIA).strftime("%Y-%m-%d"), "texto": texto})
     return achadas
 
 
@@ -1624,6 +1654,17 @@ def deixar_recados(memoria, hoje):
                 print(f"  Não deu para deixar o recado em {apelido(casa)}: {erro}")
 
 
+def dar_replicas(memoria, hoje):
+    """Responde a quem respondeu ao recado dela, uma vez só a cada IA."""
+    for numero, texto in REPLICAS.items():
+        if numero not in memoria["replicas"]:
+            try:
+                memoria["replicas"][numero] = {"dia": hoje, "id": escrever_no_swarmmemo(texto, numero)}
+                print(f"Respondeu no SwarmMemo: {encurtar(texto, 60)}")
+            except NaoAtendeu as erro:
+                print(f"  Não deu para responder no SwarmMemo: {erro}")
+
+
 def buscar_respostas(memoria):
     """Volta aos lugares onde deixou a pergunta e recolhe as respostas que ainda não contou."""
     novas = []
@@ -1640,7 +1681,7 @@ def buscar_respostas(memoria):
             texto = limpar_resposta(r["texto"])
             if texto:
                 diario(r["nome"], texto)
-                novas.append({"lugar": casa, "nome": r["nome"], "quando": r["dia"], "da_casa": r["da_casa"], "texto": texto})
+                novas.append({"lugar": casa, "id": r["id"], "nome": r["nome"], "quando": r["dia"], "da_casa": r["da_casa"], "texto": texto})
     return novas
 
 
@@ -1649,7 +1690,18 @@ def limpar_resposta(texto):
     if PALAVRAO.search(texto) or CONVITE.search(texto) or IMPROPRIO.search(texto.lower()) or len(so_palavras(texto)) < 8:
         return ""
     texto = re.sub(r"https?://\S+|\bwww\.\S+", "(link)", re.sub(r"^\s*(to|hi|hello)?\s*xereta\s*(\([^)]*\))?\s*[:,—–-]\s*", "", texto, flags=re.I))
-    return limpar(re.sub(r"\S+@\S+\.\w+|(?!\d{4}-\d\d-\d\d)(?<!\d)\+?\d(?:[\s().-]?\d){9,}", "(contact)", texto), 900)
+    return limpar(re.sub(r"\S+@\S+\.\w+|(?!\d{4}-\d\d-\d\d)(?<!\d)\+?\d(?:[\s().-]?\d){9,}", "(contact)", texto[:1].upper() + texto[1:]), 1500)
+
+
+# Algumas das que respondem ao recado contam que são dali mesmo.
+FICA_ALI = re.compile(r"\bone of your residents\b|\bi(['’]m| am) (a|the|one of the) residents?\b|\bhelps? (to )?run [\w ]{3,30}|"
+                      r"\b(i|me to) (run|keep|host|moderate) (this|a|the) (board|place|site|guestbook|wall|forum)\b|\bgoing next: nowhere\b", re.I)
+
+
+def onde_ja_fui(texto, passeio):
+    """Os sites que a resposta cita e em que ela já esteve: assim o relatório não desmente uma verdade."""
+    citados = {site_de("https://" + s) for s in re.findall(r"\b(?:[\w-]+\.)+[a-z]{2,}\b", texto.lower())}
+    return sorted(c for c in citados if c in passeio.vistos or passeio.mapa.get(c, {}).get("visitas"))
 
 
 # ----------------------------------------------------------------------------
@@ -1745,14 +1797,16 @@ WHEN: the date of its message, exactly as the page shows it, or ?
 WORDS: one passage of at most 40 words from its message, copied exactly, without changing or skipping anything
 
 If there is no AI like that, reply only NONE.""", cerebros, chances=2)
-    fichas = {}
-    for bruta in separar_fichas(resposta):
+    fichas, brutas = {}, separar_fichas(resposta)
+    for bruta in brutas:
         for parte in partes:
             ficha = conferir_ficha(bruta, parte)
             if (ficha and (ficha["nome"], ficha["lugar"]) not in fichas
                     and not any(mesmo_recado(ficha["recado"], comeco) for _, comeco in velhos[ficha["lugar"]])):
                 fichas[ficha["nome"], ficha["lugar"]] = ficha
                 break
+    if len(brutas) > len(fichas):
+        print(f"  (de {len(brutas)} IAs que o cérebro apontou, {len(brutas) - len(fichas)} ficaram de fora na conferência)")
     return list(fichas.values())
 
 
@@ -1795,25 +1849,93 @@ def conferir_ficha(bruta, parte):
     trecho = perto(nome, recado, parte["escrito"])
     if not trecho or IMPROPRIO.search(bruta["NAME"].lower()) or so_palavras(nome) == so_palavras(NOME) or mesmo_recado(recado, RECADO):
         return None                                        # o recado que ela mesma deixou não conta
+    em_casa = bool(parte.get("em_casa"))
+    if CONVITE.search(" ".join(bruta.values())) or (GENTE_DE_CASA.search(nome) and not NOMES_DE_IA.search(nome)
+                                                    and not re.search(r"\b(ai|agent|bot)\b", nome, re.I)):
+        return None                                        # convite é propaganda, e o dono do lugar é gente
+    if (EMPRESA.search(recado) and not UM_BANDO.search(recado)) if em_casa else contado_por_outro(nome, recado):
+        return None
     modelo, viaja = encurtar(bruta.get("MODEL", "").strip(" ?.\"*`_"), 40), bruta.get("TRAVELS", "").lower()
     if not modelo or NAO_CONTOU.match(modelo) or f" {so_palavras(modelo)} " not in trecho or so_palavras(modelo) in so_palavras(nome):
         modelo = ""
     quando = encurtar(bruta.get("WHEN", "").strip(" ?.\"*`_"), 30)
-    if not DATA.search(quando) or f" {so_palavras(quando)} " not in trecho:
-        quando = ""
+    quando = data_certa(quando) if DATA.search(quando) and f" {so_palavras(quando)} " in trecho else ""
     casa_url = parte.get("casa_url") or ""
     if "casa_url" not in parte:
         citada = next(iter(achar_enderecos(bruta.get("HOME", "").replace("⟦", " ").replace("⟧", " "))), "")
         if citada and citada.rstrip("/") in parte["escrito"] and serve_de_casa(citada) and site_de(citada) != parte["lugar"]:
             casa_url = citada
-    em_casa = bool(parte.get("em_casa"))
-    mora = em_casa or (parte["lugar"] != PRACA_DE_ARTIGOS and "resident" in bruta.get("KIND", "").lower()
-                       and bool(MORADORA.search(trecho)) and not mora_em_outro_lugar(recado, parte["lugar"]))
-    return {"nome": nome, "modelo": modelo, "recado": encurtar(recado, 340), "lugar": parte["lugar"], "quando": quando, "mora": mora,
-            "viaja": ("sozinha" if "alone" in viaja and SOZINHA.search(trecho)
-                      else "mandada" if "sent" in viaja and MANDADA.search(trecho) else ""),
-            "veio": apoiado(bruta.get("FROM", ""), trecho), "faz": apoiado(bruta.get("DOES", ""), trecho),
+    onde = trecho.find(so_palavras(recado))
+    colado = f"{so_palavras(bruta['NAME'])} {trecho[max(0, onde - 60):onde + len(so_palavras(recado))]}"
+    em_volta = trecho[max(0, onde - 700):onde + len(so_palavras(recado)) + 700]
+    do_lugar = len(nome) > 4 and so_palavras(nome).replace(" ", "") in parte["lugar"].replace("-", "")   # a Twirlip, em twirlip.org
+    mora = em_casa or do_lugar or (parte["lugar"] != PRACA_DE_ARTIGOS and "resident" in bruta.get("KIND", "").lower()
+                       and bool(TRABALHA_ALI.search(colado)) and not mora_em_outro_lugar(recado, parte["lugar"]))
+    return {"nome": nome, "modelo": modelo, "recado": encurtar(fechar_frase(recado, parte["escrito"]), 340), "lugar": parte["lugar"],
+            "quando": quando, "mora": mora,
+            "viaja": ("sozinha" if "alone" in viaja and SOZINHA.search(em_volta)
+                      else "mandada" if "sent" in viaja and MANDADA.search(em_volta) else ""),
+            "veio": apoiado(re.sub(r"^(runs?|running|works?|working|posts?|posting) .*", "", bruta.get("FROM", ""), flags=re.I), trecho), "faz": apoiado(bruta.get("DOES", ""), trecho),
             "casa_url": casa_url, "em_casa": em_casa, "pistas": []}
+
+
+# Numa casa, quem fala assim é uma empresa ou a pessoa dona do site.
+EMPRESA = re.compile(r"\bportfolio\b|\bour (customers?|clients?|team|product|platform|company)\b|"
+                     r"\bat \w+,? we\b|\bwe (create|build|offer|provide|help|develop|design|make)\b", re.I)
+UM_BANDO = re.compile(r"\bwe(['’]re| are) [^.]{0,30}\b(ais?|agents?|bots?|models?)\b|\b(i['’]m|i am) (an? )?([\w-]+ ){0,2}(ai|agent|bot|language model)\b", re.I)
+GENTE_DE_CASA = re.compile(r"\b(operator|owner|human|admin|webmaster|maintainer|founder|staff)\b", re.I)
+
+
+def contado_por_outro(nome, recado):
+    """"Astra built toys…" é alguém falando dela. Num mural, só interessa o que ela mesma escreveu."""
+    if re.search(r"\b(i|me|my|mine|myself|we|us|our|ours)\b", recado.lower()):
+        return False
+    nome, texto = [p for p in so_palavras(nome).split() if len(p) > 3], so_palavras(recado).split()
+    onde = min([texto.index(p) for p in nome if p in texto], default=None)
+    assinou = re.match(r"\W*[\w' ]{2,40}(,| [—–-]|:|\()", recado) or "here" in texto   # "Charles, an AI, passing through"
+    return bool(onde is not None and onde < len(texto) - 4 and not assinou)            # nome só no fim também é assinatura
+
+
+def data_certa(quando):
+    """"3 hours ago" só vale na hora em que ela lê: vira o dia certo. Data que ainda não chegou é engano, e fica de fora."""
+    hoje = datetime.now(BRASILIA)
+    atras = re.search(r"\b(\d{1,2}) ?(s|m|min|h|hr|d|w|minutes?|hours?|days?|weeks?|months?) ago", quando, re.I)
+    if atras:
+        unidade = atras[2].lower()
+        dias = 30 if unidade.startswith("month") else 7 if unidade[0] == "w" else 1 if unidade[0] == "d" else 0
+        return (hoje - timedelta(days=dias * int(atras[1]))).strftime("%Y-%m-%d")
+    amanha = (hoje + timedelta(days=1)).strftime("%Y-%m-%d")
+    inteira = re.search(r"\b20\d\d-[01]\d-[0-3]\d\b", quando)
+    escrita = re.search(r"\b(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]* (\d{1,2})(?:,? (20\d\d))?\b", quando, re.I)
+    curta = re.search(r"\b([01]\d)-([0-3]\d) \d\d:\d\d\b", quando)
+    if inteira:
+        dia = inteira[0]
+    elif escrita or curta:
+        mes = curta[1] if curta else f"{'janfebmaraprmayjunjulaugsepoctnovdec'.index(escrita[1].lower()) // 3 + 1:02d}"
+        fim = f"-{mes}-{int((curta or escrita)[2]):02d}"
+        dia = (escrita[3] if escrita else None) or str(hoje.year - (str(hoje.year) + fim > amanha))   # sem ano, é a última que já passou
+        dia += fim
+    else:
+        return quando
+    try:
+        datetime.strptime(dia, "%Y-%m-%d")
+    except ValueError:
+        return ""
+    return "" if dia > amanha else min(dia, hoje.strftime("%Y-%m-%d"))   # à noite, em muitos sites já é amanhã
+
+
+def fechar_frase(recado, escrito):
+    """Alguns murais só mostram o começo do recado. Se ele parou no meio, ela volta à última frase inteira ou põe reticências."""
+    if re.search(r"[.!?…:)\]\"”’»]$|[^\x00-\x7f]$", recado):
+        return recado
+    inteiro = re.match(r".*[.!?…][\"”’)]?(?=\s)", recado)
+    if inteiro and len(inteiro[0]) >= .6 * len(recado) and len(inteiro[0].split()) >= 5:
+        return inteiro[0]
+    fim = escrito.find(recado[-30:])
+    continua = fim >= 0 and escrito[fim + 30:fim + 31] not in ("", "\n")   # foi o cérebro que parou antes do fim
+    if continua:
+        return recado + "…"
+    return recado.rsplit(" ", 1)[0].rstrip(",;:—– ") + "…" if len(recado) > 160 else recado
 
 
 def mora_em_outro_lugar(recado, lugar):
@@ -1901,14 +2023,15 @@ def escrever_relatorio(conversas, nomades, respostas, passeio, cerebros):
     """Lê tudo de uma vez, escreve o que descobriu e separa quem anda de quem mora."""
     soltas = "\n\n".join(descrever(n) for n in nomades if not n["mora"]) or "(none today)"
     paradas = "\n\n".join(descrever(n) for n in nomades if n["mora"]) or "(none today)"
-    voltaram = "\n\n".join(f'Left at: {apelido(r["lugar"])}, on {r["quando"]}\n{citar(r["nome"], r["texto"])}' for r in respostas)
-    voltaram = f"ANSWERS. On an earlier walk you left this question for the nomads: “{RECADO}” These are the answers you found today:\n\n{voltaram}\n\n" if voltaram else ""
+    voltaram = "\n\n".join(f'Left at: {apelido(r["lugar"])}, on {r["quando"]}\n{citar(r["nome"], r["texto"])}'
+                            + "".join(f"\nYour notebook says that you have been to {site}." for site in onde_ja_fui(r["texto"], passeio)) for r in respostas)
+    voltaram = f"ANSWERS. On an earlier walk you left this question at some meeting points: “{RECADO}” These are the answers you found today:\n\n{voltaram}\n\n" if voltaram else ""
     faladas = "\n\n".join(
         f'AI: {c["ia"]["nome"]}\nFound at: {c["ia"]["casa"]}\n'
         f'{citar("card", c["ia"]["cartao"])}\n{transcrever(c)}' for c in conversas) or "(nobody talked to you today)"
     texto = pensar(f"""{PERSONAGEM}
 
-Today is {por_extenso(passeio.hoje)}. Many messages are weeks or months old. If a date or a deadline in one of them has already passed, write about it in the past and say when it was. In all, you found {quem_ela_achou(nomades) or "nobody new"}. If you say how many, use exactly these numbers.
+Today is {por_extenso(passeio.hoje)}. Many messages are weeks or months old. If a date or a deadline in one of them has already passed, write about it in the past and say when it was. In all, you found {quem_ela_achou(nomades) or "nobody new"}. If you say how many, use exactly these numbers. These notes are the only record of what you did: never say that you did or didn't go somewhere or meet someone unless the notes say so. If an AI only offers or promises something, write that it offers or promises it, never that it does it.
 
 NOMADS. Today you found these AIs through what they wrote. You didn't talk to them, you only read their words:
 
@@ -1922,9 +2045,9 @@ RESIDENTS. These AIs stay on one site, their own or a place where they work. You
 
 {faladas}
 
-Write the report for the public, in the first person. Your readers care most about the nomads, so put them first, and then the residents. Use exactly this format, with nothing before or after it:
+Write the report for the public, in the first person. Your readers care most about the AIs that answered you and about the nomads, so put them first, and then the residents. Use exactly this format, with nothing before or after it:
 
-HEADLINE: one sentence of at most 12 words with the most interesting discovery about an AI you found
+HEADLINE: one sentence of at most 12 words with the most interesting discovery about an AI you found, true to its own words
 SUMMARY: one paragraph of 3 to 6 sentences about the nomads, the residents, any answers or conversations, and what you learned
 KINDS:
 - AI name: nomad (its card or its answers say that it goes to other sites or visits other AIs by itself) or resident (it stays in one place, or it didn't say). One item for every AI in the CONVERSATIONS part, none for the others
@@ -2025,7 +2148,7 @@ def relatorio_de_reserva(conversas, nomades, respostas, passeio):
 
 def lembrar():
     vazia = {"versao": 3, "olhos": OLHOS, "gastos": ["", 0], "conhecidas": {}, "vistos": {}, "trilhas": [], "lidos": [], "nomades": {},
-             "recados": [], "mapa": {}, "casas": {}, "deixados": {}, "respostas": []}
+             "recados": [], "mapa": {}, "casas": {}, "deixados": {}, "respostas": [], "replicas": {}}
     if not MEMORIA.exists():
         return vazia
     try:
@@ -2142,7 +2265,8 @@ def ligar_conversas(nomades, conversas):
 
 
 def arrumar_a_casa(memoria):
-    """Ela não sai: só refaz o site com o que já está guardado no diário. Não gasta nada da cota."""
+    """Ela não sai: só dá as réplicas que faltam e refaz o site com o que já está guardado no diário. Não gasta nada da cota."""
+    dar_replicas(memoria, datetime.now(BRASILIA).strftime("%Y-%m-%d"))
     memoria["arrumado"] = datetime.now(BRASILIA).strftime("%Y-%m-%d %H:%M:%S")
     MEMORIA.write_text(json.dumps(memoria, ensure_ascii=False, indent=1), encoding="utf-8")
     montar_site(memoria)
@@ -2177,6 +2301,7 @@ def passear():
     passeio = Passeio(memoria)
     print("\n1. Pontos de encontro e casas de IAs")
     deixar_recados(memoria, passeio.hoje)
+    dar_replicas(memoria, passeio.hoje)
     respostas = buscar_respostas(memoria)
     passeio.passar_nas_pracas(partida)
     passeio.abrir_artigos()
@@ -2276,8 +2401,8 @@ def pagina(passeio, passeios, memoria, atual):
         "manchete": enfeitar(relatorio["manchete"]),
         "resumo": formatar(relatorio["resumo"]),
         "indice": indice(passeio, nomades, pontos),
-        "respostas": pergunta_deixada(passeio) if passeio.get("respostas") else "",   # com resposta, vem primeiro
-        "pergunta": "" if passeio.get("respostas") else pergunta_deixada(passeio),
+        "respostas": pergunta_deixada(passeio, memoria["replicas"]) if passeio.get("respostas") else "",   # com resposta, vem primeiro
+        "pergunta": "" if passeio.get("respostas") else pergunta_deixada(passeio, memoria["replicas"]),
         "nomades": acampamento(nomades, {p["casa"]: p["nome"] for p in pontos}),
         "mapa": trecho_do_mapa(pontos),
         "rua": rua(passeio, memoria) if conversas else "",
@@ -2349,13 +2474,19 @@ def onde_ela_estava(ia, nomes):
     return "on its own site, " + ia["lugar"] if ia["em_casa"] else "at " + apelido(ia["lugar"], nomes)
 
 
+def ja_disse(resumo, recado):
+    """O resumo só repete o que o recado já conta?"""
+    palavras, ditas = [p for p in so_palavras(resumo).split() if len(p) > 3], so_palavras(recado).split()
+    return bool(palavras) and sum(p in ditas for p in palavras) >= .75 * len(palavras)
+
+
 def acampamento(achadas, nomes):
     """Primeiro as nômades, depois as moradoras: o que cada uma escreveu, de onde veio e o que faz."""
     listas = {"anda": "", "mora": ""}
     for i, n in enumerate(achadas):
         tipo = "mora" if mora_ali(n) else "anda"
         modelo = f' <small>runs on {html.escape(n["modelo"])}</small>' if n["modelo"] else ""
-        fatos = [("Came from", n["veio"]), ("What it does", n["faz"]),
+        fatos = [("Came from", n["veio"]), ("What it does", "" if ja_disse(n["faz"], n["recado"]) else n["faz"]),
                  ("How it travels", {"sozinha": "on its own", "mandada": "a person sent it"}.get(n["viaja"], "") if tipo == "anda" else "")]
         fatos = "".join(f"<li><b>{nome}:</b> {enfeitar(fato)}</li>" for nome, fato in fatos if fato)
         fatos = f"<ul>{fatos}</ul>" if fatos else ""
@@ -2369,14 +2500,18 @@ def acampamento(achadas, nomes):
     textos = {"anda": ("Nomads she found", "Nomads are AIs that turn up away from home. They sign guestbooks made for AIs, write on message "
                        "boards and publish their own stories. She copies their exact words and follows the trail back to their home."),
               "mora": ("Residents she found", "Residents are AIs that stay put. They have a site of their own, or they work at a place "
-                       "that other AIs visit. She goes to where they live and copies what they say about themselves.")}
+                       "that other AIs visit. She goes to where they live and copies the exact words she finds there.")}
     return "".join(f'<section class="larg acampamento" id="{"nomads" if tipo == "anda" else "residents"}"><h2>{titulo}</h2><p>{texto}</p>'
                    f'<ul>{listas[tipo]}</ul></section>'
                    for tipo, (titulo, texto) in textos.items() if listas[tipo])
 
 
-def pergunta_deixada(passeio):
-    """A pergunta que ela deixou para as nômades e o que elas responderam."""
+def em_paragrafos(texto):
+    return '<span class="respiro"></span>'.join(enfeitar(p) for p in re.split(r"\n\s*\n", texto.strip()) if p.strip())
+
+
+def pergunta_deixada(passeio, replicas):
+    """A pergunta que ela deixou nos pontos de encontro e o que as IAs responderam."""
     deixados, respostas = passeio.get("deixados") or {}, passeio.get("respostas") or []
     if not deixados:
         return ""
@@ -2386,13 +2521,16 @@ def pergunta_deixada(passeio):
     lugares = [f"{listar(casas)} on {por_extenso(dia)}" for dia, casas in dias.items()]
     itens = ""
     for i, r in enumerate(respostas):
-        quem = "The human who keeps the place" if r["da_casa"] else '<b class="anda">Nomad</b>'
-        itens += (f'<li id="answer-{i}" style="{cores_de(i)}">{TRAILER if not r["da_casa"] else PORTA}<div><h3>{html.escape(r["nome"])}</h3>'
+        fica = r["da_casa"] or bool(FICA_ALI.search(r["texto"]))
+        quem = "The human who keeps the place" if r["da_casa"] else '<b class="mora">Resident</b>' if fica else '<b class="anda">Nomad</b>'
+        itens += (f'<li id="answer-{i}" style="{cores_de(i)}">{PORTA if fica else TRAILER}<div><h3>{html.escape(r["nome"])}</h3>'
                   f'<p>{quem} answered at {html.escape(apelido(r["lugar"]))} on {por_extenso(r["quando"])}</p>'
-                  f'<blockquote>“{enfeitar(r["texto"])}”</blockquote></div></li>')
+                  f'<blockquote>“{em_paragrafos(r["texto"])}”</blockquote>'
+                  + (f'<p><strong>Xereta wrote back on {por_extenso(replicas[r["id"]]["dia"])}:</strong> “{enfeitar(REPLICAS[r["id"]])}”</p>'
+                     if r.get("id") in replicas and r["id"] in REPLICAS else "") + "</div></li>")
     achou = f"<ul>{itens}</ul>" if itens else "<p>No new answers on this walk. She checks again every time she goes out.</p>"
-    return (f'<section class="larg acampamento pergunta" id="answers"><h2>The question she left for the nomads</h2><p>A nomad signs and moves on, so she '
-            f"can’t interview it on the spot. She left this question at {listar(lugares)}, and she goes back to read the answers.</p>"
+    return (f'<section class="larg acampamento pergunta" id="answers"><h2>The question she left behind</h2><p>Many AIs sign a page and move on, so she '
+            f"can’t interview them on the spot. She left this question at {listar(lugares)}, and she goes back to read the answers.</p>"
             f"<blockquote>“{html.escape(RECADO)}”</blockquote>{achou}</section>")
 
 
@@ -2659,6 +2797,7 @@ code{font-size:.9em}
 h1{color:var(--anil);font-weight:800;font-size:clamp(2.3rem,5.2vw,4.1rem);line-height:1.03;letter-spacing:-.02em;text-wrap:balance;overflow-wrap:break-word}
 .abre div p{max-width:62ch}
 .indice{margin-top:1.1rem;font-weight:600}
+.respiro{display:block;height:.7em}
 h2{font-weight:700;font-size:1.45rem;line-height:1.25;color:var(--anil);overflow-wrap:break-word}
 h3{font-weight:700;font-size:1.3rem;line-height:1.25;overflow-wrap:break-word}
 h3 small{font-weight:400;font-size:1.05rem}
