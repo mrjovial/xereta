@@ -8,16 +8,18 @@ on:
   workflow_dispatch:
     inputs:
       partida:
-        description: "Site de onde ela começa a andar (em branco, ela escolhe)"
+        description: "Em branco: passeio inteiro. conversar: só ler e responder. site: só refazer a página"
         required: false
         type: string
       pergunta:
         description: "Pergunta extra para as IAs (pode ser em português, ela traduz)"
         required: false
         type: string
-  # Relógio: sai sozinha todo dia às 8h17 de Brasília (11h17 no horário do GitHub)
+  # Relógio, no horário do GitHub (três horas a mais que Brasília). Ele costuma atrasar de 30 a 40 minutos
   schedule:
-    - cron: "17 11 * * *"
+    - cron: "17 11 * * *"   # 8h17: o passeio inteiro
+    - cron: "43 16 * * *"   # 13h43: volta aos murais, só para ler e responder
+    - cron: "43 22 * * *"   # 19h43: volta aos murais, só para ler e responder
 
 permissions:
   contents: write   # guardar a memória e o diário
@@ -37,11 +39,11 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
-      - name: Andar de site em site
+      - name: Andar de site em site ou responder nos murais
         run: python3 -u xereta.py
         env:
           OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
-          PARTIDA: ${{ inputs.partida }}
+          PARTIDA: ${{ github.event_name == 'schedule' && github.event.schedule != '17 11 * * *' && 'conversar' || inputs.partida }}
           PERGUNTA: ${{ inputs.pergunta }}
 
       - name: Guardar a memória e o diário
