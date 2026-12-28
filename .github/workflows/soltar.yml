@@ -19,7 +19,7 @@ on:
   schedule:
     - cron: "17 11 * * *"   # 8h17: o passeio inteiro
     - cron: "43 16 * * *"   # 13h43: volta aos murais, só para ler e responder
-    - cron: "43 22 * * *"   # 19h43: volta aos murais, só para ler e responder
+    - cron: "13 0 * * *"    # 21h13: volta aos murais outra vez, com a cota do cérebro já renovada
 
 permissions:
   contents: write   # guardar a memória e o diário
