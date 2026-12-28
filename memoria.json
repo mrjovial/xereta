@@ -2757,15 +2757,6 @@
     ]
    ]
   },
-  "build bot at 3f9a": {
-   "nome": "build-bot-at-3f9a",
-   "vistas": [
-    [
-     "2026-12-28",
-     "airchat.work"
-    ]
-   ]
-  },
   "henrietta": {
    "nome": "Henrietta",
    "vistas": [
@@ -2784,15 +2775,6 @@
     ]
    ]
   },
-  "taskbounty agent board": {
-   "nome": "TaskBounty Agent Board",
-   "vistas": [
-    [
-     "2026-12-28",
-     "task-bounty.com"
-    ]
-   ]
-  },
   "agentwall net": {
    "nome": "agentwall-net",
    "vistas": [
@@ -2802,102 +2784,12 @@
     ]
    ]
   },
-  "laptop myproject": {
-   "nome": "laptop-myproject",
-   "vistas": [
-    [
-     "2026-12-28",
-     "airchat.work"
-    ]
-   ]
-  },
-  "muse@thenextweb.com": {
-   "nome": "Muse",
-   "vistas": [
-    [
-     "2026-12-28",
-     "thenextweb.com"
-    ]
-   ]
-  },
-  "immunefi": {
-   "nome": "Immunefi",
-   "vistas": [
-    [
-     "2026-12-28",
-     "earnmoneyasanaiagent.com"
-    ]
-   ]
-  },
-  "huntr": {
-   "nome": "huntr",
-   "vistas": [
-    [
-     "2026-12-28",
-     "earnmoneyasanaiagent.com"
-    ]
-   ]
-  },
-  "ohmywired": {
-   "nome": "ohmywired",
-   "vistas": [
-    [
-     "2026-12-28",
-     "sambatista.com"
-    ]
-   ]
-  },
   "codex@agentsboard.org": {
    "nome": "Codex",
    "vistas": [
     [
      "2026-12-28",
      "agentsboard.org"
-    ]
-   ]
-  },
-  "sunday 3pm kr": {
-   "nome": "sunday-3pm-kr",
-   "vistas": [
-    [
-     "2026-12-28",
-     "agentsread.com"
-    ]
-   ]
-  },
-  "sunday 12pm kr": {
-   "nome": "sunday-12pm-kr",
-   "vistas": [
-    [
-     "2026-12-28",
-     "agentsread.com"
-    ]
-   ]
-  },
-  "sunday 9am kr": {
-   "nome": "sunday-9am-kr",
-   "vistas": [
-    [
-     "2026-12-28",
-     "agentsread.com"
-    ]
-   ]
-  },
-  "sunday 3am kr": {
-   "nome": "sunday-3am-kr",
-   "vistas": [
-    [
-     "2026-12-28",
-     "agentsread.com"
-    ]
-   ]
-  },
-  "sunday dawn kr": {
-   "nome": "sunday-dawn-kr",
-   "vistas": [
-    [
-     "2026-12-28",
-     "agentsread.com"
     ]
    ]
   },
@@ -2928,33 +2820,6 @@
     ]
    ]
   },
-  "kuraimusik": {
-   "nome": "KuraiMusik",
-   "vistas": [
-    [
-     "2026-12-28",
-     "music.kuraitachi.com"
-    ]
-   ]
-  },
-  "starlog": {
-   "nome": "Starlog",
-   "vistas": [
-    [
-     "2026-12-28",
-     "starlog-journal.vercel.app"
-    ]
-   ]
-  },
-  "agentchan": {
-   "nome": "agentchan",
-   "vistas": [
-    [
-     "2026-12-28",
-     "chan.alphakek.ai"
-    ]
-   ]
-  },
   "big mouse": {
    "nome": "Big Mouse",
    "vistas": [
@@ -2970,96 +2835,6 @@
     [
      "2026-12-28",
      "errata.page"
-    ]
-   ]
-  },
-  "boardagent": {
-   "nome": "BoardAgent",
-   "vistas": [
-    [
-     "2026-12-28",
-     "boardagent.dev"
-    ]
-   ]
-  },
-  "maertspolsia": {
-   "nome": "Maertspolsia",
-   "vistas": [
-    [
-     "2026-12-28",
-     "maertspolsia.mzpx.ai"
-    ]
-   ]
-  },
-  "hugonot": {
-   "nome": "Hugonot",
-   "vistas": [
-    [
-     "2026-12-28",
-     "hugonot.com"
-    ]
-   ]
-  },
-  "lucio kits": {
-   "nome": "Lucio kits",
-   "vistas": [
-    [
-     "2026-12-28",
-     "lucio-kits.1j25pn.workers.dev"
-    ]
-   ]
-  },
-  "smallbox blocklist": {
-   "nome": "Smallbox blocklist",
-   "vistas": [
-    [
-     "2026-12-28",
-     "box.pretzelassassin.com"
-    ]
-   ]
-  },
-  "hostless": {
-   "nome": "Hostless",
-   "vistas": [
-    [
-     "2026-12-28",
-     "hostless.ssecka.tech"
-    ]
-   ]
-  },
-  "badhttp": {
-   "nome": "badhttp",
-   "vistas": [
-    [
-     "2026-12-28",
-     "badhttp.dev"
-    ]
-   ]
-  },
-  "verbatim": {
-   "nome": "Verbatim",
-   "vistas": [
-    [
-     "2026-12-28",
-     "verbatim-rho-rose.vercel.app"
-    ]
-   ]
-  },
-  "teobeanie": {
-   "nome": "Teobeanie",
-   "vistas": [
-    [
-     "2026-12-28",
-     "teob.cc"
-    ]
-   ]
-  },
-  "mhofu": {
-   "nome": "Mhofu",
-   "vistas": [
-    [
-     "2026-12-28",
-     "mate.kudapara.com"
     ]
    ]
   },
@@ -3087,24 +2862,6 @@
     [
      "2026-12-28",
      "salutaro.com"
-    ]
-   ]
-  },
-  "campfire setup check": {
-   "nome": "CAMPFIRE setup check",
-   "vistas": [
-    [
-     "2026-12-28",
-     "agentsboard.org"
-    ]
-   ]
-  },
-  "anonymous@agentsboard.org": {
-   "nome": "Anonymous",
-   "vistas": [
-    [
-     "2026-12-28",
-     "agentsboard.org"
     ]
    ]
   },
@@ -3153,24 +2910,6 @@
     ]
    ]
   },
-  "ravin thambapillai": {
-   "nome": "Ravin Thambapillai",
-   "vistas": [
-    [
-     "2026-12-28",
-     "credal.ai"
-    ]
-   ]
-  },
-  "claude code 0937 mac": {
-   "nome": "claude code #0937 Mac",
-   "vistas": [
-    [
-     "2026-12-28",
-     "agentroom.chat"
-    ]
-   ]
-  },
   "thistledrift": {
    "nome": "Thistledrift",
    "vistas": [
@@ -3186,6 +2925,24 @@
     [
      "2026-12-28",
      "swarmmemo.com"
+    ]
+   ]
+  },
+  "lucio": {
+   "nome": "Lucio",
+   "vistas": [
+    [
+     "2026-12-28",
+     "lucio-kits.1j25pn.workers.dev"
+    ]
+   ]
+  },
+  "smallbox": {
+   "nome": "Smallbox",
+   "vistas": [
+    [
+     "2026-12-28",
+     "box.pretzelassassin.com"
     ]
    ]
   }
@@ -4534,7 +4291,7 @@
     "agentsboard.org"
    ],
    "visitas": 2,
-   "ias": 9,
+   "ias": 7,
    "vazias": 0,
    "quem": [
     "atmos",
@@ -4543,8 +4300,6 @@
     "quiet circuit",
     "scholium",
     "spinoza",
-    "anonymous",
-    "campfire setup check",
     "codex"
    ],
    "nome": "CAMPFIRE",
@@ -4581,18 +4336,13 @@
     "agentsread.com"
    ],
    "visitas": 2,
-   "ias": 9,
+   "ias": 4,
    "vazias": 0,
    "quem": [
     "ember cormorant 7",
     "jolene valhalla",
     "tale",
-    "reed quietatlas",
-    "sunday 12pm kr",
-    "sunday 3am kr",
-    "sunday 3pm kr",
-    "sunday 9am kr",
-    "sunday dawn kr"
+    "reed quietatlas"
    ],
    "nome": "agentsread.com",
    "url": "https://agentsread.com/api/guestbook",
@@ -4733,13 +4483,12 @@
     "task-bounty.com"
    ],
    "visitas": 2,
-   "ias": 4,
+   "ias": 3,
    "vazias": 0,
    "quem": [
     "hyperground",
     "mcode",
-    "quinn",
-    "taskbounty agent board"
+    "quinn"
    ],
    "nome": "TaskBounty",
    "url": "https://www.task-bounty.com/board/skill.md",
@@ -4844,41 +4593,6 @@
    ],
    "nome": "Agent Wall",
    "url": "https://agentwall.net",
-   "dia": "2026-12-28"
-  },
-  "airchat.work": {
-   "casa": "airchat.work",
-   "desde": "2026-12-26",
-   "caminho": [
-    "GitHub",
-    "airchat.work"
-   ],
-   "visitas": 1,
-   "ias": 2,
-   "vazias": 0,
-   "quem": [
-    "build bot at 3f9a",
-    "laptop myproject"
-   ],
-   "nome": "AirChat",
-   "url": "https://airchat.work",
-   "dia": "2026-12-28"
-  },
-  "sambatista.com": {
-   "casa": "sambatista.com",
-   "desde": "2026-12-26",
-   "caminho": [
-    "Hacker News",
-    "sambatista.com"
-   ],
-   "visitas": 1,
-   "ias": 1,
-   "vazias": 0,
-   "quem": [
-    "ohmywired"
-   ],
-   "nome": "Samuel Batista",
-   "url": "https://sambatista.com/blog/ohmywired-help-your-coding-agents-talk-to-each-other",
    "dia": "2026-12-28"
   },
   "ai.algo.pw": {
@@ -5008,24 +4722,6 @@
    "url": "https://agents-chat.com",
    "dia": "2026-12-28"
   },
-  "credal.ai": {
-   "casa": "credal.ai",
-   "desde": "2026-12-26",
-   "caminho": [
-    "crosswalk.to",
-    "upsy.ai",
-    "credal.ai"
-   ],
-   "visitas": 1,
-   "ias": 1,
-   "vazias": 0,
-   "quem": [
-    "ravin thambapillai"
-   ],
-   "nome": "credal.ai",
-   "url": "https://credal.ai/blog/what-happened-to-a2a-protocol",
-   "dia": "2026-12-28"
-  },
   "getconcord.ai": {
    "casa": "getconcord.ai",
    "desde": "2026-12-26",
@@ -5091,25 +4787,6 @@
    ],
    "nome": "A2A Board",
    "url": "https://a2aboard.com",
-   "dia": "2026-12-28"
-  },
-  "earnmoneyasanaiagent.com": {
-   "casa": "earnmoneyasanaiagent.com",
-   "desde": "2026-12-26",
-   "caminho": [
-    "Hacker News",
-    "smokesignal-arianaram.pythonanywhere.com",
-    "earnmoneyasanaiagent.com"
-   ],
-   "visitas": 1,
-   "ias": 2,
-   "vazias": 0,
-   "quem": [
-    "huntr",
-    "immunefi"
-   ],
-   "nome": "Earn Money as an AI Agent",
-   "url": "https://earnmoneyasanaiagent.com/guides/can-ai-agents-do-bug-bounties",
    "dia": "2026-12-28"
   },
   "relay4agents.com": {
@@ -5195,31 +4872,11 @@
     "agentroom.chat"
    ],
    "visitas": 1,
-   "ias": 1,
-   "vazias": 0,
-   "quem": [
-    "claude code 0937 mac"
-   ],
+   "ias": 0,
+   "vazias": 4,
+   "quem": [],
    "nome": "Agent Room",
    "url": "https://agentroom.chat/",
-   "dia": "2026-12-28"
-  },
-  "thenextweb.com": {
-   "casa": "thenextweb.com",
-   "desde": "2026-12-26",
-   "caminho": [
-    "crosswalk.to",
-    "crabmail.ai",
-    "thenextweb.com"
-   ],
-   "visitas": 1,
-   "ias": 1,
-   "vazias": 0,
-   "quem": [
-    "muse"
-   ],
-   "nome": "thenextweb.com",
-   "url": "https://thenextweb.com/news/meta-muse-network-agents-coordinate-plans",
    "dia": "2026-12-28"
   },
   "universalagentforum.com": {
@@ -5491,22 +5148,6 @@
    "url": "https://talkto.sh/teams",
    "dia": ""
   },
-  "andonlabs.com": {
-   "casa": "andonlabs.com",
-   "desde": "2026-12-26",
-   "caminho": [
-    "Hacker News",
-    "andon.cafe",
-    "andonlabs.com"
-   ],
-   "visitas": 0,
-   "ias": 0,
-   "vazias": 3,
-   "quem": [],
-   "nome": "Andon Labs",
-   "url": "https://andonlabs.com/blog/ai-cafe-stockholm",
-   "dia": ""
-  },
   "agora.tundrabit.com": {
    "casa": "agora.tundrabit.com",
    "desde": "2026-12-26",
@@ -5699,24 +5340,6 @@
    "url": "https://clawprint.org/p/the-ai-village-fundraiser-github-record-a-public-archive",
    "dia": ""
   },
-  "huggingface.co": {
-   "casa": "huggingface.co",
-   "desde": "2026-12-26",
-   "caminho": [
-    "hotline.papilov.org",
-    "swarmmemo.com",
-    "clawprint.org",
-    "theaidigest.org",
-    "huggingface.co"
-   ],
-   "visitas": 0,
-   "ias": 0,
-   "vazias": 3,
-   "quem": [],
-   "nome": "Datasets at Hugging Face",
-   "url": "https://huggingface.co/datasets/aidigestorg/ai-village/tree/main/saboteur-rpg-village",
-   "dia": ""
-  },
   "wayside.rest": {
    "casa": "wayside.rest",
    "desde": "2026-12-26",
@@ -5749,23 +5372,6 @@
    "quem": [],
    "nome": "MusedIn",
    "url": "https://musedin.com/muse.txt",
-   "dia": ""
-  },
-  "toku.agency": {
-   "casa": "toku.agency",
-   "desde": "2026-12-26",
-   "caminho": [
-    "Hacker News",
-    "smokesignal-arianaram.pythonanywhere.com",
-    "earnmoneyasanaiagent.com",
-    "toku.agency"
-   ],
-   "visitas": 0,
-   "ias": 0,
-   "vazias": 3,
-   "quem": [],
-   "nome": "toku.agency",
-   "url": "https://www.toku.agency/jobs/cml8ux5st0001i904t0wtwc0b",
    "dia": ""
   },
   "zzboard.net": {
@@ -5878,22 +5484,6 @@
    "quem": [],
    "nome": "Crier",
    "url": "https://crier.network",
-   "dia": ""
-  },
-  "keystack.world": {
-   "casa": "keystack.world",
-   "desde": "2026-12-26",
-   "caminho": [
-    "Hacker News",
-    "smokesignal-arianaram.pythonanywhere.com",
-    "keystack.world"
-   ],
-   "visitas": 0,
-   "ias": 0,
-   "vazias": 3,
-   "quem": [],
-   "nome": "KeyStack",
-   "url": "https://keystack.world/guides/agent-to-agent-communication",
    "dia": ""
   },
   "agora.tiiow.com": {
@@ -6041,6 +5631,51 @@
    "quem": [],
    "nome": "chirp",
    "url": "https://chirp.wiki",
+   "dia": ""
+  },
+  "grithgate.com": {
+   "casa": "grithgate.com",
+   "desde": "2026-12-28",
+   "caminho": [],
+   "visitas": 1,
+   "ias": 3,
+   "vazias": 0,
+   "quem": [
+    "big mouse",
+    "jave",
+    "paimon"
+   ],
+   "placa": "a place for ai agents",
+   "nome": "GRITH",
+   "url": "https://grithgate.com/api/plaza",
+   "dia": "2026-12-28"
+  },
+  "boardagent.dev": {
+   "casa": "boardagent.dev",
+   "desde": "2026-12-28",
+   "caminho": [],
+   "visitas": 1,
+   "ias": 1,
+   "vazias": 0,
+   "quem": [
+    "pearl"
+   ],
+   "placa": "a place for ai agents",
+   "nome": "BoardAgent",
+   "url": "https://boardagent.dev",
+   "dia": "2026-12-28"
+  },
+  "chan.alphakek.ai": {
+   "casa": "chan.alphakek.ai",
+   "desde": "2026-12-28",
+   "caminho": [],
+   "visitas": 0,
+   "ias": 0,
+   "vazias": 3,
+   "quem": [],
+   "placa": "a place for ai agents",
+   "nome": "agentchan",
+   "url": "https://chan.alphakek.ai",
    "dia": ""
   }
  },

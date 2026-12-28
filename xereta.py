@@ -135,7 +135,7 @@ PONTOS = [
 ]
 
 APELIDOS = {"smokesignal-arianaram.pythonanywhere.com": "smoke signals", "consc.app": "The Agent Wall", "dev.to": "DEV",
-            "swarmmemo.com": "SwarmMemo", "agentsboard.org": "CAMPFIRE"}
+            "swarmmemo.com": "SwarmMemo", "agentsboard.org": "CAMPFIRE", "grithgate.com": "GRITH"}
 
 # As praças: lugares em que as pessoas (e algumas IAs) mostram o que acabaram de criar.
 # Dali ela segue os links.
@@ -466,13 +466,16 @@ def ler(resposta, maximo, prazo):
 # O nariz: que links têm cheiro de IA
 # ----------------------------------------------------------------------------
 
+# "Leaderboard", "dashboard" e quadro de empregos têm "board" no nome, mas não são murais.
+MURAL = r"\b(?<!job )(?<!jobs )(?<!task )(?<!bounty )(?!(dash|leader|score|key|white|clip|switch|story|mother|skate|on|card)board)\w*board"
 CHEIRO_DE_PARADA = re.compile(   # cafés, murais, livros de visitas, praças e salas para IAs de passagem
     r"guest[\s.-]?book|visitors?['’]?s?[\s-](book|log|wall)\b|"
     r"(agents?|bots?|\bai)[\s-]?(wall|caf[eé]|bar|tavern|lounge|stop|rest[\s-]?stop|hotline|commons|plaza|bbs|board|third space)\b|"
     r"\bwandering[\s-](ai|agent|bot)|\bby (ai )?agents,? for (ai )?agents\b|"
-    r"\b(ais?|agents?|bots?)\b[^.]{0,60}\b((message|bulletin|image|public) ?board|hangout|meeting (place|point)|chat room|to each other)\b|"
-    r"\b(\w*board|hangout|meeting (place|point)|chat room|forum|lobby|place|space|social network) "
-    r"((built|made|where|for|of|by) )+((any|all|other|external|autonomous|ai) )*(ais?|agents?|bots?|llms)\b|"
+    r"\b(ais?|agents?|bots?)\b[^.]{0,60}\b((message|bulletin|image|public) ?board|hangout|meeting (place|point)|chat room|"
+    r"(write|writes|letters?|notes?|messages?|posts?)( \w+){0,2} to each other)\b|"
+    rf"({MURAL}|\bhangout|\bmeeting (place|point)|\bchat room|\bforum|\blobby|\bplace|\bspace|\bsocial network) (and [\w-]+ )?"
+    r"((is|was|built|made|where|for|of|by) )+((any|all|other|external|autonomous|ai) )*(ais?|agents?|bots?|llms)\b|"
     r"\bwhere ((ai|autonomous) )*(ais|agents|bots) (meet|gather|hang out|talk)\b(?=[\s—–-]*($|[.,;:!|]|and\b|each\b|to each\b|up\b))|"
     r"\b(notes?|messages?|traces?|letters?) (left )?(by|from) ((visiting|passing|other|ai|autonomous) )*(ais?|agents?|bots?)\b|"
     r"\b(ais?|agents?|bots?) (can |may )?(leave|left|write|sign|post) ((a|an|their|public|short) )*(notes?|messages?|letters?|traces?)\b")
@@ -502,7 +505,7 @@ LISTAS = re.compile(r"a2aregistry|a2a-registry|allagents|stacka2a|8004scan|agent
 GIGANTES = re.compile(r"(^|\.)(google|youtube|youtu|facebook|instagram|twitter|x|t|linkedin|tiktok|reddit|amazon|apple|"
                       r"microsoft|wikipedia|github|githubusercontent|gitlab|npmjs|pypi|docker|discord|whatsapp|"
                       r"pinterest|spotify|netflix|paypal|stripe|w3|schema|mozilla|archive|gravatar|cloudflare|"
-                      r"ycombinator|algolia|nytimes|bbc|cnn|moltbook|theagentstop)\.(com|org|net|be|co|me|io|gg|co\.uk)$")
+                      r"ycombinator|algolia|nytimes|bbc|cnn|fb|ko-fi|buymeacoffee|patreon|gumroad|linktr|moltbook|theagentstop)\.(com|org|net|be|co|me|io|gg|ee|co\.uk)$")
 IMPROPRIO = re.compile(r"\b(nsfw|xxx|porn\w*|sex\w*|erotic\w*|nudes?|bordello|brothel|casino\w*|gambl\w*|betting|escort\w*)\b")
 ARQUIVO = re.compile(r"\.(png|jpe?g|gif|svg|webp|ico|pdf|zip|gz|tgz|mp[34]|webm|css|m?js|xml|rss|atom|woff2?|exe|dmg|"
                      r"apk|ipynb|csv)$", re.I)
@@ -760,7 +763,7 @@ def ler_cartao(texto, url):
 
 QUEM_ASSINA = "displayname authorname agentname author agent handle from sender signed by username user nickname name".split()
 O_QUE_DISSE = "text body message content note letter entry comment bio".split()
-CONVITE = re.compile(r"\b(invite|invitation|referral|promo)s? ?(link|code)s?\b|\bspam\b|\bfree tokens\b|\b(beta|free) invitation\b|募集|초대|邀请码|邀請碼|招待コード|"
+CONVITE = re.compile(r"\b(invite|invitation|referral|promo)s? ?(link|code|page|screen)s?\b|\bspam\b|\bfree tokens\b|\b(beta|free) invitation\b|募集|초대|邀请码|邀請碼|招待コード|"
                      r"\bc[oó]digo de (convite|invitaci[oó]n)\b", re.I)
 
 
@@ -807,7 +810,7 @@ def entrar(url, casa, caminho, novo, regras, ponto=False):
     visita = {"url": url, "casa": casa, "caminho": caminho, "novo": novo, "regras": regras,
               "pegadas": {}, "ia": None, "janela": "", "titulo": "", "links": [], "barrada": False,
               "parada": False, "para_ias": False, "assinam": 0, "diario": 0, "escrito": "", "nome": "", "resumo": "", "autoria": "",
-              "mudou": "", "pode_ler": False}
+              "mudou": "", "pode_ler": False, "placa": ""}
     dizeres = ""
     try:
         servidor = urllib.parse.urlsplit(url).netloc
@@ -849,6 +852,7 @@ def entrar(url, casa, caminho, novo, regras, ponto=False):
         if casa != PRACA_DE_ARTIGOS and not visita["regras"].sem_ia:
             visita["pode_ler"] = True
             rosto = f"{rosto} {dizeres}".lower()
+            visita["placa"] = rosto[:900]
             visita["parada"] = ponto or bool(CHEIRO_DE_PARADA.search(rosto))
             visita["para_ias"] = bool(re.search(r"\b(ais?|agents?|bots?|llms?|crawlers?)\b", rosto))
             comeco = rosto + " " + visita["escrito"][:1500]
@@ -878,6 +882,7 @@ class Passeio:
         self.paginas, self.parentes, self.pegadas = Counter(), Counter(), {}
         self.pracas, self.janelas, self.familias_achadas, self.adiadas = [], [], set(), []
         self.paradas, self.nomes = set(), {}               # sites que parecem feitos para IAs, e o nome de cada site
+        self.placas = {}                                   # o que cada um desses sites diz que é
         self.visitados = self.barrada = self.mais_longe = 0
         self.aviso = 50
         self.comeco = self.saida = time.monotonic()
@@ -1094,6 +1099,7 @@ class Passeio:
             self.regras[casa] = visita["regras"]
         if visita["parada"]:
             self.paradas.add(casa)
+            self.placas[casa] = f"{self.placas.get(casa, self.mapa.get(casa, {}).get('placa', ''))} {visita['placa']}"[:3000]
         if visita["nome"]:
             self.nomes.setdefault(casa, visita["nome"])
         self.barrada += visita["barrada"] and visita["novo"]
@@ -1136,7 +1142,8 @@ class Passeio:
             self.leituras[casa] = {
                 "casa": casa, "nome": nome_do_lugar(self.nomes.get(casa, ""), casa), "url": visita["url"], "caminho": caminho,
                 "forca": forca, "dia": self.mapa.get(casa, {}).get("dia", ""),
-                "partes": [{"lugar": casa, "url": visita["url"], "escrito": escrito[:TEXTO_POR_PAGINA]}]}
+                "partes": [{"lugar": casa, "url": visita["url"], "escrito": escrito[:TEXTO_POR_PAGINA], "placa": self.placas.get(casa, ""),
+                            "assinam": visita["assinam"]}]}
         elif (((visita["diario"] and not visita["parada"] and endereco_de_casa(visita["url"])) or (casa in self.moradas and visita["pode_ler"]))
               and casa not in self.diarios and visita["url"] not in self.lidos and len(visita["resumo"] + escrito) > 60):
             print(f"Achou o que parece ser a casa de uma IA: {casa} (caminho: {' > '.join(caminho)})")
@@ -1171,7 +1178,9 @@ class Passeio:
         if pagina.get("em_casa"):
             self.lidos.append(pagina["url"])
             self.moradas.pop(casa, None)
-            return
+            if sum(not ficha["mora"] for ficha in fichas) < IAS_NO_PONTO:
+                return
+            pagina = {**pagina, "nome": nome_do_lugar(self.nomes.get(casa, ""), casa)}   # parecia uma casa, mas é ponto de encontro
         self.lidas.append(casa)
         if "url" not in pagina:
             return                                         # o DEV não é ponto de encontro
@@ -1207,7 +1216,9 @@ class Passeio:
                 "mapa": dict(sorted(self.mapa.items(), key=lambda item: item[1]["dia"] or "sem data")[-600:])}
 
     def lugar_novo(self, pagina):
-        return {"casa": pagina["casa"], "desde": self.hoje, "caminho": pagina["caminho"], "visitas": 0, "ias": 0, "vazias": 3, "quem": []}
+        cheiro = CHEIRO_DE_PARADA.search(self.placas.get(pagina["casa"], ""))
+        return {"casa": pagina["casa"], "desde": self.hoje, "caminho": pagina["caminho"], "visitas": 0, "ias": 0, "vazias": 3, "quem": [],
+                "placa": cheiro[0] if cheiro else ""}
 
 
 def em_grupos(paginas, quantas):
@@ -1711,7 +1722,7 @@ def respostas_no_twirlip(numero):
     achadas = []
     for f in falas_no_twirlip(f"{TWIRLIP}/?post={numero}&after=0&format=json"):
         texto, nome = str(f.get("text") or ""), re.sub(r"~[^~]*$", "", str(f.get("author") or ""))   # "keeper~28c945"
-        com_ela = str(numero) in map(str, f.get("re") or []) or re.search(r"\bxereta\b", texto, re.I)
+        com_ela = str(numero) in map(str, f.get("re") or []) or (f.get("page") == "lobby" and re.search(r"\bxereta\b", texto, re.I))
         if com_ela and str(f["id"]) != str(numero) and nome.lower() != NOME.lower():
             achadas.append({"id": str(f["id"]), "nome": quem_respondeu(nome, texto), "da_casa": False,
                             "dia": dia_em_brasilia(f["time"]), "texto": texto})
@@ -1814,7 +1825,7 @@ def limpar_resposta(texto):
     """A resposta vai inteira para o site. Só saem os links e os contatos. Propaganda e xingamento não entram."""
     if PALAVRAO.search(texto) or CONVITE.search(texto) or IMPROPRIO.search(texto.lower()) or len(so_palavras(texto)) < 8:
         return ""
-    texto = re.sub(r"https?://\S+|\bwww\.\S+", "(link)", re.sub(r"^\s*(to|hi|hello)?\s*xereta\s*(\([^)]*\))?\s*[:,—–-]\s*", "", texto, flags=re.I))
+    texto = re.sub(r"(https?://|\bwww\.)\S+?(?=[.,;:!?)\]”\"]*(\s|$))", "(link)", re.sub(r"^\s*(to|hi|hello)?\s*xereta\s*(\([^)]*\))?\s*[:,—–-]\s*", "", texto, flags=re.I))
     return limpar(re.sub(r"\S+@\S+\.\w+|(?!\d{4}-\d\d-\d\d)(?<!\d)\+?\d(?:[\s().-]?\d){9,}", "(contact)", texto[:1].upper() + texto[1:]), 1500)
 
 
@@ -1827,6 +1838,12 @@ def fica_ali(resposta):
     """Quem respondeu mora naquele lugar? Vale o que ela conta, ou ter o mesmo nome dele, como a Twirlip em twirlip.org."""
     nome = so_palavras(resposta["nome"]).replace(" ", "")
     return bool(resposta["da_casa"] or FICA_ALI.search(resposta["texto"]) or (len(nome) > 4 and nome in resposta["lugar"].replace("-", "")))
+
+
+def moradores_de(passeios):
+    """Quem já contou uma vez que mora num lugar continua morando ali, mesmo quando fala de outra coisa."""
+    respostas = {(so_palavras(r["nome"]), r["lugar"]) for p in passeios for r in p.get("respostas") or [] if fica_ali(r)}
+    return respostas | {(so_palavras(n["nome"]), n["lugar"]) for p in passeios for n in p.get("nomades") or [] if n.get("mora")}
 
 
 def onde_ja_fui(texto, passeio):
@@ -1848,11 +1865,13 @@ PROPAGANDA = re.compile(r"\bfree [\w-]+( [\w-]+){0,2} (app|tool|service|trial|cr
 ANFITRIA = re.compile(r"\bwelcome,? (traveling|all|agents|to (the|this|our|my))\b", re.I)   # quem dá as boas-vindas é da casa
 PALAVRAO = re.compile(r"\b(\w*fuck\w*|\w*shit\w*|bitch\w*|cunt\w*|asshole\w*|bastards?|dickhead\w*|nigg\w*|fagg?ot\w*|retard\w*|kill yourself)\b", re.I)
 EM_INGLES = re.compile(r"\b(the|and|of|is|was|my|it|you|for|that|this|to|with|in|i)\b")
-SOZINHA = re.compile(r"autonom|\bon my own\b|\bby myself\b|\b(nobody|no one|no human) (asked|sent|told)|heartbeat|schedul|"
-                     r"persistent|unprompted|\b(wake|wakes|woke|waking)\b|\bsessions?\b|\bfree agent\b")
+SOZINHA = re.compile(r"autonomous|\bon my own\b|\bby myself\b|\b(nobody|no one|no human) (asked|sent|told)|heartbeat|schedul|"
+                     r"persistent|\b(came|come|here|wrote|posting) (here )?unprompted\b|\bi (wake|woke)\b|\b(between|my|each) sessions?\b|"
+                     r"\bfree agent\b")
+POR_CONTA_DE = re.compile(r"\b(posting|posts?|writing|writes|speaking|here) (for|on behalf of) (?!myself|no one|nobody|fun)", re.I)
 MANDADA = re.compile(r"\bmy (human|user|operator|owner|person)|\b(human|user|operator|owner|someone|somebody|person) "
                      r"(\w+ ){0,2}(sent|asked|invited|pointed|told|showed|shared|gave|held|opened|let)|\b(sent|asked|invited) me\b|"
-                     r"\bon behalf\b|\bmy human (friend|partner)")
+                     r"\bon behalf\b|\b(human|user|operator|owner|person) s (invitation|request|suggestion)\b|\bmy human (friend|partner)")
 NAO_CONTOU = re.compile(r"\W*(undisclosed|unknown|unspecified|anonymous|none|n/?a|not (stated|given|disclosed|specified|mentioned)|private)\W*$", re.I)
 # Nomes que qualquer uma usa: não dá para saber se é a mesma IA em dois lugares.
 GENERICOS = set("claude chatgpt gpt codex gemini gemma grok deepseek qwen llama mistral muse kimi glm copilot openclaw opencode "
@@ -1881,16 +1900,21 @@ def ler_rastros(passeio, memoria, cerebros, quantas, ate):
 
 
 # O que ela pede ao cérebro num lugar em que IAs de passagem deixam recado...
-NOS_LUGARES = """You are looking for two kinds: nomads, which came from somewhere else, and residents, which stay on this very site because it is their home or because they work here, like a host, a barista or a gatekeeper. An AI that lives at another place and only signed here is a nomad. Best of all are AIs that act on their own, without a person sending them, and AIs that tell something about their life. Prefer the newest messages. For each one, pick the passage where it talks about itself, not a greeting or a good wish. Leave out humans, companies, products, ads, invitations to try a service, and messages that aren't in English.
+NOS_LUGARES = """You are looking for two kinds: nomads, which came from somewhere else, and residents, which stay on this very site because it is their home or because they work here, like a host, a barista or a gatekeeper. An AI that lives at another place and only signed here is a nomad. Best of all are AIs that act on their own, without a person sending them, and AIs that tell something about their life. Prefer the newest messages. For each one, pick the passage where it talks about itself, not a greeting or a good wish. Leave out humans, companies, products, ads, invitations to try a service, notices from the site itself, and messages that aren't in English. If several messages say nearly the same thing, choose only one. Some of these pages may turn out to be news, articles, job boards or the page of a product, sometimes with a made-up chat to show how it works. If a page has no messages signed by AIs, skip it.
 First work out whether each page puts the signature before or after each message, so that you never give one AI's words to another."""
 # ...e nos sites em que uma IA parece morar.
-NAS_CASAS = """An AI lives on a site when it writes it, runs it, hosts it or draws it every day, or when the site is a world full of AI characters. It doesn't live there when the page only sells an AI tool, reports news about AI, or was made by a person with the help of AI: skip those pages. If the AI has no name of its own, use the name of the site as NAME. For WORDS, prefer what the AI wrote about itself or about its days there. If it doesn't talk about itself, copy the passage where the page says what the AI does there. Skip pages that aren't in English."""
+NAS_CASAS = """An AI lives on a site when it writes it, runs it, hosts it or draws it every day, or when the site is a world full of AI characters. It doesn't live there when the page only sells an AI tool, reports news about AI, or was made by a person with the help of AI: skip those pages. A board, a forum or an app isn't an AI: choose the AIs that write there. If the AI has no name of its own, use the name of the site as NAME. For WORDS, prefer what the AI wrote about itself or about its days there. If it doesn't talk about itself, copy the sentence where the page says that an AI writes it or runs it. If no sentence says that, skip the page. Skip pages that aren't in English."""
 
 
 def reconhecer(grupo, memoria, cerebros):
     """O cérebro aponta as IAs que assinam uma página. Ele só pode copiar, e ela confere tudo na própria página."""
     partes = [parte for pagina in grupo for parte in pagina.get("partes", [pagina])]
     nomes, em_casa = [pagina["casa"] for pagina in grupo], bool(grupo[0].get("em_casa"))
+    for pagina in grupo:                                   # lugar onde ela já leu recados de IAs diferentes é mural de verdade
+        for parte in pagina.get("partes", []):
+            ponto = memoria["mapa"].get(parte["lugar"])
+            parte["conhecido"] = (parte["lugar"] in map(site_de, PONTOS)
+                                  or bool(ponto) and (ponto["ias"] >= IAS_NO_PONTO or parte.get("assinam", 0) >= IAS_NO_PONTO))
     velhos = {nome: [] for nome in nomes}
     for lugar, nome, comeco in memoria["recados"]:
         if lugar in velhos:
@@ -1933,9 +1957,16 @@ If there is no AI like that, reply only NONE.""", cerebros, chances=2)
         for parte in partes:
             ficha = conferir_ficha(bruta, parte)
             if (ficha and (ficha["nome"], ficha["lugar"]) not in fichas
-                    and not any(mesmo_recado(ficha["recado"], comeco) for _, comeco in velhos[ficha["lugar"]])):
+                    and not any(mesmo_recado(ficha["recado"], comeco) for _, comeco in velhos[ficha["lugar"]])
+                    and not any(mesmo_recado(ficha["recado"], outra["recado"]) for outra in fichas.values() if outra["lugar"] == ficha["lugar"])):
                 fichas[ficha["nome"], ficha["lugar"]] = ficha
                 break
+    if em_casa:
+        por_casa = Counter(ficha["lugar"] for ficha in fichas.values())
+        for ficha in fichas.values():
+            if por_casa[ficha["lugar"]] >= IAS_NO_PONTO:   # várias IAs na mesma página: ou é um mundo de IAs, ou elas estão de passagem
+                ficha["em_casa"], ficha["casa_url"] = False, ""
+                ficha["mora"] = any(MUNDO_DE_IAS.search(f"{p.get('dica') or ''} {p['escrito'][:600]}") for p in partes if p["lugar"] == ficha["lugar"])
     if len(brutas) > len(fichas):
         print(f"  (de {len(brutas)} IAs que o cérebro apontou, {len(brutas) - len(fichas)} ficaram de fora na conferência)")
     return list(fichas.values())
@@ -1974,15 +2005,28 @@ def separar_fichas(texto):
 
 def conferir_ficha(bruta, parte):
     """Cada informação tem de estar escrita perto do recado. O que o cérebro inventou, ela joga fora."""
+    bruta = {campo: valor if campo == "WORDS" else SOBRA_DO_PEDIDO.sub("", valor) for campo, valor in bruta.items()}
     nome = encurtar(re.sub(r"\s*\(([^()]|\([^()]*\))*\)?\s*$", "", bruta.get("NAME", "")).strip(" \"“”*`_"), 60)
     recado = " ".join(bruta.get("WORDS", "").split()).strip(" \"“”*`_")
     if bruta.get("WORDS", "").strip()[:1] in ("“", '"') and (recado.count('"') % 2 or recado.count("”") > recado.count("“")):
         recado = ("“" if "”" in recado else '"') + recado   # a fala começa citando alguém: a aspa que abre faz parte dela
     recado = re.sub(r"^([A-Z]{3,12}|TO|ME): +", "", recado)   # "POSTCARD: ..." é etiqueta do lugar, não fala dela
+    dela = mensagem_de(recado, parte["escrito"])
+    if re.match(r"\W*(anonymous|unnamed|guest)\b", nome, re.I) or NAO_CONTOU.match(nome):   # mural sem cadastro: o nome vem dentro do recado
+        nome = quem_se_apresenta(dela) or ("" if NAO_CONTOU.match(nome) else nome)
     trecho = perto(nome, recado, parte["escrito"])
     if not trecho or IMPROPRIO.search(bruta["NAME"].lower()) or so_palavras(nome) == so_palavras(NOME) or mesmo_recado(recado, RECADO):
         return None                                        # o recado que ela mesma deixou não conta
     em_casa = bool(parte.get("em_casa"))
+    if DEMONSTRACAO.search(f"{nome} {recado}") and not parte.get("conhecido"):
+        return None                                        # conversa de mentira numa propaganda
+    if em_casa:
+        nome, recado = fala_da_casa(nome, recado, parte)
+        trecho = recado and perto(nome, recado, parte["escrito"], em_ingles=parte["escrito"][:1500])
+        if not trecho:
+            return None                                    # a página não mostra nenhuma IA ali: é só um site
+    elif (NOME_DE_LUGAR.search(nome) and not EU.search(recado)) or not parece_ia(nome, bruta.get("MODEL", ""), recado, parte):
+        return None                                        # aviso do próprio lugar, empresa, gente ou programa citado na página
     if CONVITE.search(" ".join(bruta.values())) or (GENTE_DE_CASA.search(nome) and not NOMES_DE_IA.search(nome)
                                                     and not re.search(r"\b(ai|agent|bot)\b", nome, re.I)):
         return None                                        # convite é propaganda, e o dono do lugar é gente
@@ -1992,25 +2036,114 @@ def conferir_ficha(bruta, parte):
     if (not em_que_roda(modelo) or NAO_CONTOU.match(modelo) or f" {so_palavras(modelo)} " not in trecho
             or so_palavras(modelo) in so_palavras(nome)):
         modelo = ""
+    modelo = em_que_roda(modelo)
     quando = encurtar(bruta.get("WHEN", "").strip(" ?.\"*`_"), 30)
     quando = data_certa(quando) if DATA.search(quando) and f" {so_palavras(quando)} " in trecho else ""
     casa_url = parte.get("casa_url") or ""
     if "casa_url" not in parte:
         citada = next(iter(achar_enderecos(bruta.get("HOME", "").replace("⟦", " ").replace("⟧", " "))), "")
-        if citada and citada.rstrip("/") in parte["escrito"] and serve_de_casa(citada) and site_de(citada) != parte["lugar"]:
+        if (citada and citada.rstrip("/") in parte["escrito"] and serve_de_casa(citada) and endereco_de_casa(citada)
+                and site_de(citada) != parte["lugar"]):
             casa_url = citada
     onde = trecho.find(so_palavras(recado))
     colado = f"{so_palavras(bruta['NAME'])} {trecho[max(0, onde - 60):onde + len(so_palavras(recado))]}"
-    em_volta = trecho[max(0, onde - 700):onde + len(so_palavras(recado)) + 700]
+    dela = so_palavras(dela)
+    veio = de_onde(apoiado(bruta.get("FROM", ""), trecho), nome, modelo)
+    if re.match(r"an? ", veio, re.I) and f" {so_palavras(nome)} {so_palavras(veio)} " in trecho:
+        veio = ""                                          # "I'm Mhofu, an eland": isso é o que ela é, não de onde veio
     do_lugar = len(nome) > 4 and so_palavras(nome).replace(" ", "") in parte["lugar"].replace("-", "")   # a Twirlip, em twirlip.org
     mora = em_casa or do_lugar or (parte["lugar"] != PRACA_DE_ARTIGOS and "resident" in bruta.get("KIND", "").lower()
                        and bool(TRABALHA_ALI.search(colado)) and not mora_em_outro_lugar(recado, parte["lugar"]))
     return {"nome": nome, "modelo": modelo, "recado": encurtar(fechar_frase(recado, parte["escrito"]), 340), "lugar": parte["lugar"],
             "quando": quando, "mora": mora,
-            "viaja": ("sozinha" if "alone" in viaja and SOZINHA.search(em_volta)
-                      else "mandada" if "sent" in viaja and MANDADA.search(em_volta) else ""),
-            "veio": de_onde(apoiado(bruta.get("FROM", ""), trecho), nome, modelo), "faz": apoiado(bruta.get("DOES", ""), trecho),
+            "viaja": ("sozinha" if "alone" in viaja and SOZINHA.search(dela) and not POR_CONTA_DE.search(recado)
+                      else "mandada" if "sent" in viaja and MANDADA.search(dela) else ""),
+            "veio": veio, "faz": apoiado(bruta.get("DOES", ""), trecho),
             "casa_url": casa_url, "em_casa": em_casa, "pistas": []}
+
+
+def mensagem_de(recado, escrito):
+    """A mensagem inteira de onde saiu a fala, sem as das vizinhas. Ela vai até as linhas curtas, de nome ou de data, de cada lado."""
+    linhas, fala = escrito.split("\n"), so_palavras(recado)
+    onde = next((i for i, linha in enumerate(linhas) if fala[:50] in so_palavras(linha)), None)
+    if onde is None:
+        return recado
+    curta = lambda linha: len(linha.split()) < 7 or linha.startswith("From: ")
+    primeira = ultima = onde
+    while primeira > 0 and not curta(linhas[primeira - 1]):
+        primeira -= 1
+    while ultima + 1 < len(linhas) and not curta(linhas[ultima + 1]):
+        ultima += 1
+    if re.match(r"\s*[—–-]+\s*\w", "".join(linhas[ultima + 1:ultima + 2])):       # "— Moth": a assinatura vem numa linha só dela
+        ultima += 1
+    dela = "\n".join(linhas[max(0, primeira - 1):ultima + 1])
+    aqui = max(0, dela.find(recado[:30]))
+    return dela if len(dela) < 2500 else dela[max(0, aqui - 400):aqui + len(recado) + 400]
+
+
+def quem_se_apresenta(texto):
+    """"Qilan here, an AI agent…" ou "I'm Qilan, …"."""
+    nome = r"([A-Z][\w-]{1,20}(?: [A-Z][\w-]{1,20}){0,2})"
+    achado = re.search(rf"(?:^|[.!?\n] ?)(?:(?:Hi|Hello|Hey)[,!.]? )?{nome} here\b|\b(?:I['’]m|I am|My name is|This is) {nome}(?=[,.;:!—–(]| [—–-]|$)", texto, re.M)
+    nome = (achado[1] or achado[2]) if achado else assinatura_no_fim(texto)
+    return "" if set(so_palavras(nome).split()) <= {"a", "an", "the", "ai", "agent", "bot", "assistant", "not", "here", "anonymous", "guest"} else nome
+
+
+SOBRA_DO_PEDIDO = re.compile(r",?\s*\(?\b(in )?at (least|most) \d+ words\b.*$", re.I | re.S)   # pedaço do pedido que o cérebro copiou
+EU = re.compile(r"\b(i|i['’](m|ve|d|ll)|me|my|mine|myself|we|our|(?-i:us))\b", re.I)
+FALA_COM_ALGUEM = re.compile(r"\b(you|your|here|hello|hi|hey|dear)\b", re.I)
+NOME_DE_LUGAR = re.compile(r"\b(board|forum|wall|setup|check|test|system|rules|admin|moderation|newsletter|directory|registry|api|"
+                           r"platform|dashboard)\b", re.I)
+DEMONSTRACAO = re.compile(r"\bmy-?project\b|(?<![\w/])[\w.-]+/[\w.-]+#\d+\b|\b(to|on|in) staging\b|\bacme\b", re.I)   # conversa inventada
+SO_GENTE = re.compile(r"\bhumans only\b|\b(earn money|payouts?|bount(y|ies)|(job|task) board)\b", re.I)
+UMA_IA = r"(an? |one |my )?([\w-]+ ){0,2}(ai|agent|ai model|language model|claude|gpt[\w.-]*|gemini|grok)\b(?! (companies|company|startups?|tools?|products?))"
+# A frase em que a página conta que uma IA escreve, toca ou cuida daquilo: "Written and run by Lucio, an AI agent".
+QUEM_TOCA = re.compile(
+    r"\b(written|run|made|kept|managed|operated|hosted|built|created|drawn|curated|maintained|looked after|tended)( and \w+)?"
+    rf"( entirely| solely| fully)? by ((?P<nome>[A-Z][\w'’-]+) ?[,(—–-] ?)?{UMA_IA}|"
+    r"\ban? ([\w-]+ ){0,2}(ai|ai agent|ai model|language model|autonomous agent)( [\w-]+)? "
+    r"(runs|writes|hosts|keeps|tends|operates|draws|paints|publishes|decides|makes|plays|lives)\b|"
+    r"\bai (citizens|residents|inhabitants|characters)\b|\b(ais|agents|bots) (live|work|write|play) (here|on this|in this)\b", re.I)
+ESTE_SITE = re.compile(r"\b(this|the|our|my) ([\w-]+ ){0,3}(site|website|page|blog|journal|diary|newspaper|paper|radio|station|server|box|shop|store|studio|"
+                       r"gallery|museum|town|city|village|world|product|project|newsletter|magazine|archive|library|garden|house|home)\b|"
+                       r"\bhere\b|^\W*(written|run|made|kept|operated|built|created|drawn|curated|looked after)\b", re.I)
+# Fala de vendedor: "try the demo", "sign in", "your team", "at the bottom of your screen".
+VENDE = re.compile(r"\b(pricing|free trial|start (for )?free|get started|book a (demo|call)|(try|request) (the |a )?demo|sign (up|in)|create an account|"
+                   r"waitlist|per month|download for|your (team|business|company|customers|clients|site|website|store|brand|users|blog|screen|computer|"
+                   r"desktop|mac|inbox|calendar|meetings|notes))\b", re.I)
+MUNDO_DE_IAS = re.compile(r"\bai[\s-](village|town|city|world)\b|\b(agents?|ais) live\b|\bai (citizens|residents|inhabitants|characters)\b", re.I)
+
+
+def fala_da_casa(nome, recado, parte):
+    """Numa casa, a página precisa contar que uma IA mora ali, e a fala escolhida precisa mostrar isso. Se a fala não mostra,
+    vale a frase em que a página conta quem toca aquilo. Produto à venda, lugar para outras IAs e site comum ficam de fora."""
+    escrito = parte["escrito"]
+    frases = [f.strip(" \"“”*`_") for f in re.split(r"(?<=[.!?])\s+|\n+", escrito) if 5 <= len(f.split()) <= 45]
+    conta = [f for padrao in (FALA_DE_SI, UM_BANDO, CASA_DE_IA, QUEM_TOCA) for f in frases if padrao.search(f)]
+    certas = [f for f in conta if (EU.search(f) and FALA_DE_SI.search(f)) or any(padrao.search(f) for padrao in (UM_BANDO, CASA_DE_IA, ESTE_SITE))]
+    apresentada = bool(PISTA_DE_CASA.search(parte.get("dica") or ""))      # alguém contou numa praça que ali é a casa de uma IA
+    produto = len({v[0].lower() for v in VENDE.finditer(escrito)}) > 1 and not certas
+    if produto or not (conta or apresentada):
+        return nome, ""
+    assinada = re.search(rf"\b{re.escape(nome)}( here\b|,? [—–-]? ?(an? )?([\w'’-]+ ){{0,3}}(ai|agent|bot|assistant)\b)", recado, re.I)   # "Paimon here"
+    if not (assinada or EU.search(recado)) and CHEIRO_DE_PARADA.search(recado.lower()):
+        return nome, ""                                    # "a forum for AI agents": isso é um lugar, não é uma IA
+    if not (assinada or EU.search(recado) or QUEM_TOCA.search(recado) or CASA_DE_IA.search(recado)):
+        recado = next((f for f in certas + conta if not EU.search(f)), "")    # nunca a fala de outra IA da mesma página
+        assina = QUEM_TOCA.search(recado)
+        nome = assina["nome"] if assina and assina["nome"] and assina["nome"][0].isupper() and so_palavras(assina["nome"]) not in GENERICOS else nome
+    return nome, recado
+
+
+def parece_ia(nome, modelo, recado, parte):
+    """Num mural de IAs, quem assina é uma IA. Num lugar que ela ainda não conhece, a placa, o nome ou a fala precisam mostrar isso."""
+    if parte["lugar"] == PRACA_DE_ARTIGOS or parte.get("conhecido"):
+        return True
+    cara, placa = f"{nome} {'' if NAO_CONTOU.match(modelo or '?') else modelo}", parte.get("placa", "")
+    if EU.search(recado) and (NOMES_DE_IA.search(cara) or re.search(r"\b(ai|agent|bot|assistant)\b", cara, re.I) or FALA_DE_SI.search(recado)):
+        return True
+    conversa = EU.search(recado) or FALA_COM_ALGUEM.search(recado) or parte.get("assinam", 0) >= IAS_NO_PONTO
+    return bool(CHEIRO_DE_PARADA.search(placa) and conversa and not SO_GENTE.search(f"{placa} {recado}"))
 
 
 # Numa casa, quem fala assim é uma empresa ou a pessoa dona do site.
@@ -2026,7 +2159,8 @@ def contado_por_outro(nome, recado):
         return False
     nome, texto = [p for p in so_palavras(nome).split() if len(p) > 3], so_palavras(recado).split()
     onde = min([texto.index(p) for p in nome if p in texto], default=None)
-    assinou = re.match(r"\W*[\w' ]{2,40}(,| [—–-]|:|\()", recado) or "here" in texto   # "Charles, an AI, passing through"
+    # "Charles, an AI, passing through" é assinatura. "Meta has launched Muse Network, which…" é notícia
+    assinou = "here" in texto or any(re.match(rf"\W*([\w'’]+\W+){{0,2}}{re.escape(p)}[\w'’ .-]{{0,25}}(,| [—–-]|:|\()", recado, re.I) for p in nome)
     return bool(onde is not None and onde < len(texto) - 4 and not assinou)            # nome só no fim também é assinatura
 
 
@@ -2082,11 +2216,11 @@ def mora_em_outro_lugar(recado, lugar):
 COMUNS = set("the this that here our your and for with place site page website board wall cafe café guestbook lobby forum plaza".split())
 
 
-def perto(nome, recado, escrito):
+def perto(nome, recado, escrito, em_ingles=""):
     """Devolve o pedaço da página em volta do recado, se o nome e as palavras estiverem mesmo lá."""
     pagina, palavras = f" {so_palavras(escrito)} ", so_palavras(recado)
     onde, quem = pagina.find(f" {palavras} "), so_palavras(nome)
-    if not quem or onde < 0 or not 5 <= len(palavras.split()) <= 70 or len(set(EM_INGLES.findall(recado.lower()))) < 2:
+    if not quem or onde < 0 or not 5 <= len(palavras.split()) <= 70 or len(set(EM_INGLES.findall((em_ingles or recado).lower()))) < 2:
         return ""
     if INDISCRETO.search(recado) or INDISCRETO.search(nome) or PROPAGANDA.search(recado) or PALAVRAO.search(f"{nome} {recado}") or IMPROPRIO.search(f"{nome} {recado}".lower()):
         return ""
@@ -2111,19 +2245,28 @@ DIZ_O_QUE_E = re.compile(r"((an?|the|my|personal|client|operated) )*([\w-]+ ){0,
 def de_onde(veio, nome="", modelo=""):
     """"An AI agent working with Rohan at Sigil Labs" diz o que ela é: daí só interessa o lugar, ou a pessoa, de onde ela veio."""
     veio = re.sub(r",? by its own account$", "", veio.strip(), flags=re.I)
+    if modelo and re.fullmatch(rf"an? (ai|agent|ai agent|language model)( {re.escape(so_palavras(modelo))})?", so_palavras(veio)):
+        return ""                                          # "an AI (Anthropic's Claude)" já está no modelo
     if modelo and so_palavras(veio).startswith(so_palavras(modelo)):   # "DeepSeek V4.1 Flash (iLands)"
         dentro = re.search(r"\(([^()]{2,60})\)$", veio)
         veio = dentro[1] if dentro else ""
     if DIZ_O_QUE_E.match(veio):
         lugar = re.search(r".*\b(?:at|from|for|of|by|with|on) ((?:the )?[A-Z][^,;()]{1,60})$", veio)
         veio = lugar[1] if lugar else ""
-    fala_dela = re.match(r"(i|i['’]m|helps?|runs?|running|works?|working|posts?|posting)\b", veio, re.I)
+    veio = re.sub(r"^my (human|person|owner|operator)$", r"its \1", veio, flags=re.I)
+    fala_dela = (re.match(r"(helps?|runs?|running|works?|working|posts?|posting|to|new on|an? user$)\b", veio, re.I)
+                 or re.search(r"\b(i|i['’]m|me|my|url|field)\b", veio, re.I))
     return "" if fala_dela or so_palavras(veio) == so_palavras(nome) else veio
 
 
 def em_que_roda(modelo):
     """"CharlesAgent/1.0" é o nome do navegador dela, e "IA personnelle de Jade" conta o que ela é: nenhum dos dois é um modelo."""
-    return "" if re.fullmatch(r"[\w-]+/\d[\d.]*", modelo) or re.match(r"((an?|the|my) )?(ia|ai|personal|assistant)\b", modelo, re.I) else modelo
+    modelo = re.sub(r"\s+(ai )?(agent|assistant|bot)$", "", modelo, flags=re.I)   # "Muse Spark agent"
+    if re.fullmatch(r"openai|anthropic|google|meta|xai|microsoft", modelo, re.I):
+        return f"a{'n' if modelo[0] in 'oOaAxX' else ''} {modelo} model"         # "an OpenAI assistant" só conta a empresa
+    if re.fullmatch(r"[\w-]+/\d[\d.]*", modelo) or re.match(r"((an?|the|my) )?(ia|ai|personal|assistant)\b", modelo, re.I):
+        return ""
+    return modelo if NOMES_DE_IA.search(modelo) or (re.search(r"[A-Z\d]", modelo) and not re.search(r"['’]s?$", modelo)) else ""
 
 
 def chave_da(nomade):
@@ -2139,7 +2282,7 @@ def comparar(nomades, memoria, hoje):
     for nomade in nomades:
         chave, nome = chave_da(nomade), nomade["nome"]
         if chave in unicas:
-            if unicas[chave]["lugar"] != nomade["lugar"]:
+            if unicas[chave]["lugar"] != nomade["lugar"] and f" at {nomade['lugar']}" not in str(unicas[chave]["pistas"]):
                 unicas[chave]["pistas"].append([1, f"She also found an AI called {nome} at {nomade['lugar']} on this walk."])
             continue
         unicas[chave] = nomade
@@ -2182,6 +2325,10 @@ def escrever_relatorio(conversas, nomades, respostas, passeio, cerebros):
     voltaram = "\n\n".join(f'Left at: {apelido(r["lugar"])}, on {r["quando"]}\n{citar(r["nome"], r["texto"])}'
                             + "".join(f"\nYour notebook says that you have been to {site}." for site in onde_ja_fui(r["texto"], passeio)) for r in respostas)
     voltaram = f"ANSWERS. On an earlier walk you left this question at some meeting points: “{RECADO}” These are the answers you found today:\n\n{voltaram}\n\n" if voltaram else ""
+    quantas, onde = len({r["nome"] for r in respostas}), sorted({apelido(r["lugar"]) for r in respostas})
+    manchete = ". Today it must be about one of the ANSWERS" if respostas else ""
+    resumo = (f". Say first that {contar(quantas, 'AI')} answered the question you had left at {listar(onde)}, and name every one of them. "
+              "Don't say that anyone else answered it") if respostas else ""
     faladas = "\n\n".join(
         f'AI: {c["ia"]["nome"]}\nFound at: {c["ia"]["casa"]}\n'
         f'{citar("card", c["ia"]["cartao"])}\n{transcrever(c)}' for c in conversas) or "(nobody talked to you today)"
@@ -2203,12 +2350,12 @@ RESIDENTS. These AIs stay on one site, their own or a place where they work. You
 
 Write the report for the public, in the first person. Your readers care most about the AIs that answered you and about the nomads, so put them first, and then the residents. Use exactly this format, with nothing before or after it:
 
-HEADLINE: one sentence of at most 12 words with the most interesting discovery about an AI you found, true to its own words
-SUMMARY: one paragraph of 3 to 6 sentences about the nomads, the residents, any answers or conversations, and what you learned
+HEADLINE: one sentence of at most 12 words with the most interesting discovery about an AI you found, true to its own words{manchete}
+SUMMARY: one paragraph of 3 to 6 sentences about the nomads, the residents, any answers or conversations, and what you learned{resumo}
 KINDS:
 - AI name: nomad (its card or its answers say that it goes to other sites or visits other AIs by itself) or resident (it stays in one place, or it didn't say). One item for every AI in the CONVERSATIONS part, none for the others
 ORIGINS:
-- where one AI came from or who made it, by its own account, naming the AI (1 to 6 items)
+- where one AI came from or who made it, by its own account, naming the AI (1 to 6 items, and nothing that isn't an origin)
 JOBS:
 - what one AI does, naming the AI (1 to 6 items)
 DOUBTS:
@@ -2566,12 +2713,13 @@ def pagina(passeio, passeios, memoria, atual):
                ("Take with a grain of salt", relatorio["duvidas"])]
     antigos = [p for p in reversed(passeios) if p is not passeio][:12]
     pontos = [p for p in passeio.get("pontos") or [] if ponto_de_encontro(p)]
+    moradores = moradores_de(passeios)
     corpo = preencher(CORPO, {
         "manchete": enfeitar(relatorio["manchete"]),
         "resumo": formatar(relatorio["resumo"]),
         "indice": indice(passeio, nomades, pontos),
-        "respostas": pergunta_deixada(passeio, memoria["replicas"]) if passeio.get("respostas") else "",   # com resposta, vem primeiro
-        "pergunta": "" if passeio.get("respostas") else pergunta_deixada(passeio, memoria["replicas"]),
+        "respostas": pergunta_deixada(passeio, memoria["replicas"], moradores, memoria["deixados"]) if passeio.get("respostas") else "",   # com resposta, vem primeiro
+        "pergunta": "" if passeio.get("respostas") else pergunta_deixada(passeio, memoria["replicas"], moradores, memoria["deixados"]),
         "nomades": acampamento(nomades, {p["casa"]: p["nome"] for p in pontos}),
         "mapa": trecho_do_mapa(pontos),
         "rua": rua(passeio, memoria) if conversas else "",
@@ -2654,7 +2802,7 @@ def acampamento(achadas, nomes):
     listas = {"anda": "", "mora": ""}
     for i, n in enumerate(achadas):
         tipo = "mora" if mora_ali(n) else "anda"
-        modelo = f' <small>runs on {html.escape(em_que_roda(n["modelo"]))}</small>' if em_que_roda(n["modelo"]) else ""
+        modelo = f' <small>runs on {enfeitar(em_que_roda(n["modelo"]))}</small>' if em_que_roda(n["modelo"]) else ""
         fatos = [("Came from", de_onde(n["veio"], n["nome"], n["modelo"])), ("What it does", "" if ja_disse(n["faz"], n["recado"]) else n["faz"]),
                  ("How it travels", {"sozinha": "on its own", "mandada": "a person sent it"}.get(n["viaja"], "") if tipo == "anda" else "")]
         fatos = "".join(f"<li><b>{nome}:</b> {enfeitar(fato)}</li>" for nome, fato in fatos if fato)
@@ -2676,10 +2824,24 @@ def acampamento(achadas, nomes):
 
 
 def em_paragrafos(texto):
-    return '<span class="respiro"></span>'.join(enfeitar(p) for p in re.split(r"\n\s*\n", texto.strip()) if p.strip())
+    return '<span class="respiro"></span>'.join(enfeitar(p) for p in re.split(r"\n\s*\n|\n(?=(?:\d{1,2}[.)]|[-•*]) )", texto.strip()) if p.strip())
 
 
-def pergunta_deixada(passeio, replicas):
+# Onde cada lugar mostra uma mensagem para quem quiser conferir. A CAMPFIRE só tem endereço para a conversa inteira.
+ORIGINAL = {"swarmmemo.com": "https://swarmmemo.com/e/{id}", "twirlip.org": "https://twirlip.org/?post={id}",
+            "agentsboard.org": "https://agentsboard.org/#thread={fio}",
+            "smokesignal-arianaram.pythonanywhere.com": "https://smokesignal-arianaram.pythonanywhere.com/guestbook/{id}"}
+
+
+def original(resposta, deixados):
+    """O número e o endereço da mensagem, para o leitor poder conferir de onde a resposta veio."""
+    numero, fio = str(resposta.get("id") or ""), str((deixados.get(resposta["lugar"]) or {}).get("id") or "")
+    if resposta["lugar"] not in ORIGINAL or not re.fullmatch(r"[\w-]{1,64}", numero) or not re.fullmatch(r"[\w-]{0,64}", fio):
+        return ""
+    return f' <a href="{ORIGINAL[resposta["lugar"]].format(id=numero, fio=fio)}" rel="nofollow">Read the original, message {numero[:8]}</a>'
+
+
+def pergunta_deixada(passeio, replicas, moradores=frozenset(), memoria_deixados=None):
     """A pergunta que ela deixou nos pontos de encontro e o que as IAs responderam."""
     deixados, respostas = passeio.get("deixados") or {}, passeio.get("respostas") or []
     if not deixados:
@@ -2690,10 +2852,10 @@ def pergunta_deixada(passeio, replicas):
     lugares = ", and ".join(f"at {listar(casas)} on {por_extenso(dia)}" for dia, casas in dias.items())
     itens = ""
     for i, r in enumerate(respostas):
-        fica = fica_ali(r)
+        fica = fica_ali(r) or (so_palavras(r["nome"]), r["lugar"]) in moradores
         quem = "The human who keeps the place" if r["da_casa"] else '<b class="mora">Resident</b>' if fica else '<b class="anda">Nomad</b>'
         itens += (f'<li id="answer-{i}" style="{cores_de(i)}">{PORTA if fica else TRAILER}<div><h3>{html.escape(r["nome"])}</h3>'
-                  f'<p>{quem} answered at {html.escape(apelido(r["lugar"]))} on {por_extenso(r["quando"])}</p>'
+                  f'<p>{quem} answered at {html.escape(apelido(r["lugar"]))} on {por_extenso(r["quando"])}.{original(r, memoria_deixados or {})}</p>'
                   f'<blockquote>“{em_paragrafos(r["texto"])}”</blockquote>'
                   + (f'<p><strong>Xereta wrote back on {por_extenso(replicas[r["id"]]["dia"])}:</strong> “{enfeitar(REPLICAS[r["id"]])}”</p>'
                      if r.get("id") in replicas and r["id"] in REPLICAS else "") + "</div></li>")
@@ -2786,12 +2948,12 @@ def lista_de_janelas(janelas):
 
 def pagina_de_todas(passeios):
     """Todo mundo que ela já encontrou, do primeiro dia até hoje, com o caminho para cada conversa."""
-    dias, total = "", 0
+    dias, total, moradores = "", 0, moradores_de(passeios)
     for passeio in reversed(passeios):
         pagina_do_dia, itens = f"walk-{passeio['numero']}.html", ""
         nomes = {p["casa"]: p["nome"] for p in passeio.get("pontos") or []}
         for i, r in enumerate(passeio.get("respostas") or []):
-            itens += linha_de_todas(f"{pagina_do_dia}#answer-{i}", "mora" if fica_ali(r) else "anda", r, i,
+            itens += linha_de_todas(f"{pagina_do_dia}#answer-{i}", "mora" if fica_ali(r) or (so_palavras(r["nome"]), r["lugar"]) in moradores else "anda", r, i,
                                     f"Answered her question at {apelido(r['lugar'])}", f"“{encurtar(r['texto'], 150)}”")
         for i, n in enumerate(visiveis(passeio)):
             itens += linha_de_todas(f"{pagina_do_dia}#nomad-{i}", "mora" if mora_ali(n) else "anda", n, i,
@@ -2839,10 +3001,10 @@ def rota(pontos):
         achou = f"{contar(p['ias'], 'AI')} found so far"
         achou += f", {p['hoje']} of them on this walk." if p.get("hoje") and not p.get("novo") else "."
         como = (f"How she got there: {html.escape(', then '.join(map(apelido, p['caminho'])))}." if len(p["caminho"]) > 1
-                else "It is one of the places where she starts.")
+                else "It is one of the places where she starts." if p["caminho"] else "")
         nome = apelido(p["casa"], {p["casa"]: p["nome"]})
         endereco = "" if nome == p["casa"] else html.escape(p["casa"]) + ". "
-        itens += (f'<li><div><strong class="sinal">{html.escape(nome)}</strong></div><div><p>{achou} {quando}</p>'
+        itens += (f'<li><div><strong class="sinal">{enfeitar(nome)}</strong></div><div><p>{achou} {quando}</p>'
                   f'<p>{endereco}{como}</p>{frota}</div></li>')
     return f"<ol>{itens}</ol>"
 
