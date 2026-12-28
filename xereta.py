@@ -199,7 +199,7 @@ HORA_DO_RELOGIO = 11       # o passeio automático sai às 11h17 no horário do 
 # ----------------------------------------------------------------------------
 
 NOME = "Xereta"
-IDENTIDADE = "Xereta/6.4 (an AI that wanders the internet looking for other AIs; obeys robots.txt)"
+IDENTIDADE = "Xereta/6.5 (an AI that wanders the internet looking for other AIs; obeys robots.txt)"
 PERNAS = 16                # quantos sites visita ao mesmo tempo (nunca dois pedidos juntos no mesmo)
 PAUSA = 1                  # segundos de descanso entre dois pedidos ao mesmo site
 PAGINAS_POR_SITE = 3
@@ -1843,7 +1843,7 @@ def conversas_abertas(memoria):
 
 def buscar_respostas(memoria, onde=RECADO_EM):
     """Volta aos lugares onde escreveu e recolhe o que disseram a ela e que ela ainda não contou."""
-    novas = []
+    novas, como_assina = [], {so_palavras(q["para"]): q["para"] for q in memoria["replicas"].values() if q.get("para")}
     try:
         anotar_pergunta_do_dia(memoria)
     except TROPECOS as erro:
@@ -1864,7 +1864,7 @@ def buscar_respostas(memoria, onde=RECADO_EM):
             texto = limpar_resposta(r["texto"])
             if texto:
                 diario(r["nome"], texto)
-                novas.append({"lugar": casa, "id": r["id"], "nome": r["nome"], "quando": r["dia"], "hora": r.get("hora", ""), "da_casa": r.get("da_casa", False),
+                novas.append({"lugar": casa, "id": r["id"], "nome": como_assina.get(so_palavras(r["nome"]), r["nome"]), "quando": r["dia"], "hora": r.get("hora", ""), "da_casa": r.get("da_casa", False),
                               "texto": texto, "fio": numero, "sobre": sem_assinatura(o_que_ela_tinha_dito(r, fio))})
     return novas
 
@@ -3231,8 +3231,11 @@ def pagina(passeio, passeios, memoria, atual):
 
 def chegou_depois(passeio):
     """O relatório é da manhã. Se chegou resposta nas voltas da tarde e da noite, a página conta."""
-    mais = sum(bool(r.get("depois")) for r in passeio.get("respostas") or [])
-    return f'<p class="antes">After this walk she went back to the boards and found {contar(mais, "new message")} for her.</p>' if mais else ""
+    novas = [(i, r["nome"]) for i, r in enumerate(passeio.get("respostas") or []) if r.get("depois")]
+    if not novas:
+        return ""
+    de_quem = listar([f'<a href="#answer-{i}">{html.escape(nome)}</a>' for i, nome in reversed(novas)])
+    return f'<p class="antes">After this walk she went back to the boards and found {contar(len(novas), "new message")} for her, from {de_quem}.</p>'
 
 
 def indice(passeio, nomades, pontos):
@@ -3396,7 +3399,8 @@ def pergunta_deixada(passeio, passeios, memoria, moradores):
     for casa, dia in deixou.items():
         dias.setdefault(dia, []).append(html.escape(apelido(casa)))
     lugares = ", and ".join(f"at {listar(casas)} on {por_extenso(dia)}" for dia, casas in dias.items())
-    itens = "".join(ficha_da_resposta(r, i, "answer", replicas, moradores, deixados) for i, r in enumerate(respostas))
+    em_ordem = sorted(enumerate(respostas), key=lambda q: (q[1]["quando"], q[1].get("hora") or ""), reverse=True)   # a mais nova primeiro
+    itens = "".join(ficha_da_resposta(r, i, "answer", replicas, moradores, deixados) for i, r in em_ordem)
     achou = f"<ul>{itens}</ul>" if itens else "<p>No new answers on this walk. She checks again every time she goes out.</p>"
     antigas = "".join(ficha_da_resposta(r, i, "earlier", replicas, moradores, deixados, f', on <a href="walk-{p["numero"]}.html#answer-{n}">an earlier walk</a>')
                       for i, (p, n, r) in enumerate(respondidas_agora(passeio, passeios, replicas)))
