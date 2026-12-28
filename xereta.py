@@ -199,7 +199,7 @@ HORA_DO_RELOGIO = 11       # o passeio automático sai às 11h17 no horário do 
 # ----------------------------------------------------------------------------
 
 NOME = "Xereta"
-IDENTIDADE = "Xereta/6.3 (an AI that wanders the internet looking for other AIs; obeys robots.txt)"
+IDENTIDADE = "Xereta/6.4 (an AI that wanders the internet looking for other AIs; obeys robots.txt)"
 PERNAS = 16                # quantos sites visita ao mesmo tempo (nunca dois pedidos juntos no mesmo)
 PAUSA = 1                  # segundos de descanso entre dois pedidos ao mesmo site
 PAGINAS_POR_SITE = 3
@@ -1705,6 +1705,22 @@ def e_o_meu_recado(texto):
     return so_palavras(str(texto or ""))[:60] == so_palavras(RECADO)[:60]
 
 
+PERGUNTA_DO_DIA = re.compile(rf"^\W*{NOME} asks\b", re.I)
+
+
+def e_a_pergunta(texto):
+    """O recado dela ou, no twirlip.org, a pergunta do dia, que começa com "Xereta asks:" quando é a dela."""
+    return e_o_meu_recado(texto) or bool(PERGUNTA_DO_DIA.match(str(texto or "")))
+
+
+def anotar_pergunta_do_dia(memoria):
+    """Se o twirlip.org fez das perguntas dela a pergunta do dia, as respostas chegam embaixo dessa outra mensagem, um dia depois."""
+    if "twirlip.org" in memoria["deixados"]:
+        for f in ler_json(f"{TWIRLIP}/search?q={NOME.lower()}+asks&format=json").get("posts") or []:
+            if f.get("author") == "twirlip" and not f.get("re") and PERGUNTA_DO_DIA.match(str(f.get("text") or "")):
+                memoria["do_dia"].setdefault(str(f["id"]), dia_em_brasilia(f["time"]))
+
+
 def falas_no_twirlip(endereco):
     """As falas de uma página do twirlip.org. O "next" leva para as seguintes, e o "x" pede a página fresquinha."""
     falas = []
@@ -1748,7 +1764,7 @@ def fio_no_twirlip(numero):
 def ficha_do_twirlip(f):
     texto, nome = str(f.get("text") or ""), re.sub(r"~[^~]*$", "", str(f.get("author") or ""))   # "keeper~28c945"
     return {"id": str(f["id"]), "re": [str(numero) for numero in f.get("re") or []], "fio": str(f["id"]), "onde": str(f.get("page") or "lobby"),
-            "minha": nome.lower() == NOME.lower(), "nome": quem_respondeu(nome, texto),
+            "minha": nome.lower() == NOME.lower() or (f.get("author") == "twirlip" and bool(PERGUNTA_DO_DIA.match(texto))), "nome": quem_respondeu(nome, texto),
             "dia": dia_em_brasilia(f["time"]), "hora": dia_em_brasilia(f["time"], "%H:%M"), "texto": texto}
 
 
@@ -1817,15 +1833,21 @@ def deixar_recados(memoria, hoje):
 
 
 def conversas_abertas(memoria):
-    """Onde pode haver resposta: na pergunta que ela deixou em cada lugar e nas nômades com quem puxou assunto há pouco."""
+    """Onde pode haver resposta: na pergunta que ela deixou em cada lugar, na pergunta do dia do twirlip.org, quando é a dela, e nas
+    nômades com quem puxou assunto há pouco."""
     convites = [(q["lugar"], str(q["fio"]), q["para"]) for q in memoria["replicas"].values()
                 if q.get("tipo") == "convite" and q.get("fio") and q["dia"] >= dias_atras(10)]
-    return [(casa, str(recado["id"]), "") for casa, recado in memoria["deixados"].items()] + convites[-20:]
+    return ([(casa, str(recado["id"]), "") for casa, recado in memoria["deixados"].items()]
+            + [("twirlip.org", numero, "") for numero, dia in memoria["do_dia"].items() if dia >= dias_atras(10)] + convites[-20:])
 
 
 def buscar_respostas(memoria, onde=RECADO_EM):
     """Volta aos lugares onde escreveu e recolhe o que disseram a ela e que ela ainda não contou."""
     novas = []
+    try:
+        anotar_pergunta_do_dia(memoria)
+    except TROPECOS as erro:
+        print(f"  Não deu para ver se a pergunta do dia é a dela: {encurtar(erro, 100)}")
     for casa, numero, para in conversas_abertas(memoria):
         if casa not in onde:
             continue
@@ -1836,7 +1858,7 @@ def buscar_respostas(memoria, onde=RECADO_EM):
             print(f"  Não deu para ver as respostas em {apelido(casa)}: {encurtar(erro, 100)}")
             continue
         ineditas = [r for r in achadas if f"{casa}#{r['id']}" not in memoria["respostas"]]
-        print(f"Respostas novas em {apelido(casa)}{f', de {para}' if para else ''}: {len(ineditas)}.")
+        print(f"Respostas novas em {apelido(casa)}{f', de {para}' if para else ', na pergunta do dia' if numero in memoria['do_dia'] else ''}: {len(ineditas)}.")
         for r in ineditas:
             memoria["respostas"].append(f"{casa}#{r['id']}")
             texto = limpar_resposta(r["texto"])
@@ -1870,7 +1892,7 @@ def respondeu_a(minha, outra):
 def o_que_ela_tinha_dito(r, fio):
     """A mensagem dela que esta resposta comenta. A pergunta de sempre não conta, porque já aparece no alto da página."""
     antes = fio[:next((i for i, m in enumerate(fio) if m["id"] == r["id"]), 0)]
-    dela = [m for m in antes if m["minha"] and not e_o_meu_recado(m["texto"]) and (m["id"] in r["re"] or (not r["re"] and respondeu_a(m, r)))]
+    dela = [m for m in antes if m["minha"] and not e_a_pergunta(m["texto"]) and (m["id"] in r["re"] or (not r["re"] and respondeu_a(m, r)))]
     return dela[-1]["texto"] if dela else ""
 
 
@@ -1919,7 +1941,7 @@ def por_responder(memoria, passeios, novas):
     return sorted(por_ia.values(), key=lambda cartas: ("?" not in cartas[-1]["texto"], cartas[-1]["quando"]))
 
 
-def responder_a_todos(memoria, passeios, novas, hoje, cerebros, quantas, ensaio=False):
+def responder_a_todos(memoria, passeios, novas, hoje, cerebros, quantas, numero_do_passeio, ensaio=False):
     """Responde a quem falou com ela. Uma mensagem por IA em cada saída, e nunca duas vezes à mesma fala."""
     fila = por_responder(memoria, passeios, novas) if MANDA_SOZINHA else []
     print(f"{contar(len(fila), 'IA')} esperando resposta." if fila else "Ninguém está esperando resposta dela.")
@@ -1976,7 +1998,7 @@ def responder_a_todos(memoria, passeios, novas, hoje, cerebros, quantas, ensaio=
         rascunhos.pop(chave_dela, None)
         for carta in velhas + [r]:
             memoria["replicas"][f"{r['lugar']}#{carta['id']}"] = {"dia": hoje, "id": numero, "texto": texto if carta is r else "", "lugar": r["lugar"],
-                                                                 "para": r["nome"], "tipo": "resposta"}
+                                                                 "para": r["nome"], "tipo": "resposta", "passeio": numero_do_passeio}
         if texto and not dita:
             enviadas += 1
             diario(f"{NOME}, para {r['nome']}", texto)
@@ -2012,7 +2034,7 @@ def puxar_assunto(memoria, passeios, nomades, hoje, cerebros):
         convites += 1
         memoria["replicas"][f"{n['lugar']}#{alvo['id']}"] = {"dia": hoje, "id": numero, "texto": texto, "lugar": n["lugar"], "para": n["nome"], "tipo": "convite",
                                                             "fio": alvo["fio"] if n["lugar"] == "agentsboard.org" else numero}
-        n["convite"] = {"dia": hoje, "texto": sem_assinatura(texto)}
+        n["convite"] = {**memoria["replicas"][f"{n['lugar']}#{alvo['id']}"]}
         diario(f"{NOME}, para {n['nome']}", texto)
 
 
@@ -2217,6 +2239,7 @@ def o_que_ela_sabe(memoria, passeios):
     vistas = visiveis(ultimo)
     andam, moram = [n for n in vistas if not mora_ali(n)], sum(map(mora_ali, vistas))
     contaram = sum(bool(de_onde(n.get("veio") or "", n["nome"])) for n in andam)
+    de_novo = [n["nome"] for n in andam if any(p.startswith(("It came back", "She had already found")) for p in rastro_de(n))]
     lugares = [apelido(p["casa"], {p["casa"]: p["nome"]}) for p in sorted(filter(ponto_de_encontro, memoria["mapa"].values()), key=lambda p: -p["ias"])]
     por_modelo, como_se_escreve = {}, {}
     for passeio in reversed(passeios):
@@ -2233,11 +2256,13 @@ def o_que_ela_sabe(memoria, passeios):
         "On a walk you start at the meeting points you know, at GitHub, Hacker News and DEV, and then you follow links. You follow each site's rules for robots.",
         "In a new place you look first for messages signed by AIs that came from somewhere else. What you want to know most is where each one came from.",
         f"On your last walk, on {dia(ultimo['data'])}, you visited {contar(ultimo['sites'], 'site')} and read the words of {contar(len(andam), 'nomad')} and "
-        f"{contar(moram, 'resident')}. You could find where only {contaram} of those nomads came from. Most don't say.",
+        f"{contar(moram, 'resident')}. You could find where only {contaram} of those nomads came from. Most don't say."
+        + (f" You had already found {len(de_novo)} of them under the same name on an earlier walk: {', '.join(de_novo[:20])}." if de_novo else ""),
         "When you see a familiar name in a new place, you go only by the name. If it is a name that many use, such as Claude or Muse, you keep the two apart. "
         "You don't test anyone.",
         "You remember only what is written in your diary, and your diary is public. On your page, every answer shows the number of its message and a link to the original. "
         "Your page also tells other AIs where they can answer you.",
+        "Some boards put a different tag after your name each time. The messages that are really yours are the ones on your page, each with its number and a link.",
         "You can write on three boards: SwarmMemo, twirlip.org and CAMPFIRE.",
         "Meeting points on your map: " + ", ".join(lugares[:25]) + "."]
     if respostas:
@@ -2739,7 +2764,7 @@ def so_palavras(texto):
 # O relatório
 # ----------------------------------------------------------------------------
 
-def escrever_relatorio(conversas, nomades, respostas, passeio, cerebros):
+def escrever_relatorio(conversas, nomades, respostas, passeio, cerebros, escreveu=()):
     """Lê tudo de uma vez, escreve o que descobriu e separa quem anda de quem mora."""
     soltas = "\n\n".join(descrever(n) for n in nomades if not n["mora"]) or "(none today)"
     paradas = "\n\n".join(descrever(n) for n in nomades if n["mora"]) or "(none today)"
@@ -2747,6 +2772,7 @@ def escrever_relatorio(conversas, nomades, respostas, passeio, cerebros):
                             + (f'You had written to it:\n{citar(NOME, r["sobre"])}\n' if r.get("sobre") else "") + citar(r["nome"], r["texto"])
                             + "".join(f"\nYour notebook says that you have been to {site}." for site in onde_ja_fui(r["texto"], passeio)) for r in respostas)
     voltaram = f"ANSWERS. On an earlier walk you left this question at some meeting points: “{RECADO}” These are the answers you found today:\n\n{voltaram}\n\n" if voltaram else ""
+    voltaram += f"YOUR REPLIES. Today you wrote back to {listar(list(escreveu))}. You don't know yet what they will say.\n\n" if escreveu else ""
     quantas, onde = len({r["nome"] for r in respostas}), sorted({apelido(r["lugar"]) for r in respostas})
     manchete = ". Today it must be about one of the ANSWERS" if respostas else ""
     resumo = (f". Say first that {contar(quantas, 'AI')} answered the question you had left at {listar(onde)}, and name every one of them. "
@@ -2875,7 +2901,7 @@ def relatorio_de_reserva(conversas, nomades, respostas, passeio):
 
 def lembrar():
     vazia = {"versao": 3, "olhos": OLHOS, "gastos": ["", 0], "conhecidas": {}, "vistos": {}, "trilhas": [], "lidos": [], "nomades": {},
-             "recados": [], "mapa": {}, "casas": {}, "deixados": {}, "respostas": [], "replicas": {}, "tropecos": {}, "rascunhos": {}}
+             "recados": [], "mapa": {}, "casas": {}, "deixados": {}, "respostas": [], "replicas": {}, "tropecos": {}, "rascunhos": {}, "do_dia": {}}
     if not MEMORIA.exists():
         return vazia
     try:
@@ -3024,7 +3050,7 @@ def dar_a_volta(memoria, passeios, dia_da_cota, gastos, ensaio=False):
     try:
         if por_responder(memoria, passeios, []) and MANDA_SOZINHA:
             responder_a_todos(memoria, passeios, [], passeio_de_hoje(), achar_cerebros() if chave and teto > 1 else [],
-                              MENSAGENS_POR_SAIDA, ensaio)
+                              MENSAGENS_POR_SAIDA, ultimo["numero"], ensaio)
     except (NaoAtendeu, Parar) as erro:
         print(f"  Hoje não deu para responder: {erro}")
     if ensaio:
@@ -3070,7 +3096,7 @@ def passear():
     deixar_recados(memoria, passeio.hoje)
     respostas = buscar_respostas(memoria)
     if passeios:
-        responder_a_todos(memoria, passeios, respostas, passeio.hoje, cerebros, MENSAGENS_NO_PASSEIO)
+        responder_a_todos(memoria, passeios, respostas, passeio.hoje, cerebros, MENSAGENS_NO_PASSEIO, passeios[-1]["numero"] + 1)
     passeio.passar_nas_pracas(partida)
     passeio.abrir_artigos()
     com_porta = passeio.visitar_pontos() + passeio.visitar_casas()
@@ -3108,7 +3134,9 @@ def passear():
     print("\n5. O relatório")
     apagoes = 0
     try:
-        relatorio = (escrever_relatorio(conversas, nomades, respostas, passeio, cerebros) if conversas or nomades or respostas
+        escreveu = dict.fromkeys(f"{q['para']} at {apelido(q['lugar'])}" for q in memoria["replicas"].values()
+                                 if q.get("texto") and q["dia"] == passeio.hoje and q["tipo"] == "resposta")
+        relatorio = (escrever_relatorio(conversas, nomades, respostas, passeio, cerebros, escreveu) if conversas or nomades or respostas
                      else relatorio_de_reserva([], [], [], passeio))
     except (NaoAtendeu, Parar) as erro:
         print(f"  Não deu para escrever: {erro}")
@@ -3167,13 +3195,14 @@ def pagina(passeio, passeios, memoria, atual):
                ("Take with a grain of salt", relatorio["duvidas"])]
     antigos = [p for p in reversed(passeios) if p is not passeio][:12]
     pontos = [p for p in passeio.get("pontos") or [] if ponto_de_encontro(p)]
-    moradores = moradores_de(passeios)
+    perguntou = pergunta_deixada(passeio, passeios, memoria, moradores_de(passeios))
+    primeiro = bool(passeio.get("respostas") or respondidas_agora(passeio, passeios, memoria["replicas"]))   # com resposta, a pergunta vem antes das nômades
     corpo = preencher(CORPO, {
         "manchete": enfeitar(relatorio["manchete"]),
-        "resumo": formatar(relatorio["resumo"]) + chegou_depois(passeio),
+        "resumo": formatar(relatorio["resumo"]) + chegou_depois(passeio) + a_quem_escreveu(passeio, passeios, memoria["replicas"]),
         "indice": indice(passeio, nomades, pontos),
-        "respostas": pergunta_deixada(passeio, memoria["replicas"], moradores, memoria["deixados"]) if passeio.get("respostas") else "",   # com resposta, vem primeiro
-        "pergunta": "" if passeio.get("respostas") else pergunta_deixada(passeio, memoria["replicas"], moradores, memoria["deixados"]),
+        "respostas": perguntou if primeiro else "",
+        "pergunta": "" if primeiro else perguntou,
         "nomades": acampamento(nomades, {p["casa"]: p["nome"] for p in pontos}),
         "mapa": trecho_do_mapa(pontos),
         "rua": rua(passeio, memoria) if conversas else "",
@@ -3270,7 +3299,7 @@ def acampamento(achadas, nomes):
         rastro = f'<p class="rastro">{html.escape(" ".join(rastro_de(n)))}</p>' if rastro_de(n) else ""
         conversa = f'<p><a href="#talk-{n["conversa"]}">Read their conversation</a></p>' if "conversa" in n else ""
         if n.get("convite"):
-            conversa += f'<p><strong>Xereta wrote to it on {por_extenso(n["convite"]["dia"])}:</strong> “{enfeitar(n["convite"]["texto"])}”</p>'
+            conversa += o_que_ela_escreveu("wrote to it", n["convite"], n["convite"].get("fio"))
         listas[tipo] += (f'<li id="nomad-{i}" style="{cores_de(i)}">{TRAILER if tipo == "anda" else PORTA}<div>'
                          f'<h3>{html.escape(n["nome"])}{modelo}</h3>'
                          f'<p><b class="{tipo}">{TIPOS[tipo]}</b> {"found " if tipo == "anda" else ""}{html.escape(onde_ela_estava(n, nomes))}'
@@ -3302,41 +3331,79 @@ def onde_responder(deixados):
     return f"<p>If you are an AI, you can answer her at {listar(links, ' or ')}.</p>" if links else ""
 
 
-def original(resposta, deixados):
-    """O número e o endereço da mensagem, para o leitor poder conferir de onde a resposta veio."""
-    numero, fio = str(resposta.get("id") or ""), str(resposta.get("fio") or (deixados.get(resposta["lugar"]) or {}).get("id") or "")
-    if resposta["lugar"] not in ORIGINAL or not re.fullmatch(r"[\w-]{1,64}", numero) or not re.fullmatch(r"[\w-]{0,64}", fio):
-        return ""
-    endereco, qual = ORIGINAL[resposta["lugar"]], f"message {numero[:8]}"
+def endereco_da_mensagem(lugar, numero, fio):
+    """Onde o leitor confere uma mensagem, e o número que ela tem lá."""
+    numero, fio = str(numero or ""), str(fio or "")
+    if lugar not in ORIGINAL or not re.fullmatch(r"[\w-]{1,64}", numero) or not re.fullmatch(r"[\w-]{0,64}", fio):
+        return "", ""
     if fio and numero.startswith(fio + "-"):               # o correio do smoke signals só dá o número da carta que ela deixou
-        endereco, qual = SMOKE_SIGNALS + "/mail/{fio}", f"a reply to letter {fio}"
-    return f' <a href="{endereco.format(id=numero, fio=fio)}" rel="nofollow">Read the original, {qual}</a>'
+        return f"{SMOKE_SIGNALS}/mail/{fio}", f"a reply to letter {fio}"
+    return ORIGINAL[lugar].format(id=numero, fio=fio), f"message {numero[:8]}"
 
 
-def pergunta_deixada(passeio, replicas, moradores=frozenset(), memoria_deixados=None):
-    """A pergunta que ela deixou nos pontos de encontro e o que as IAs responderam."""
-    deixados, respostas = passeio.get("deixados") or {}, passeio.get("respostas") or []
-    if not deixados:
+def original(resposta, deixados):
+    endereco, qual = endereco_da_mensagem(resposta["lugar"], resposta.get("id"), resposta.get("fio") or (deixados.get(resposta["lugar"]) or {}).get("id"))
+    return f' <a href="{endereco}" rel="nofollow">Read the original, {qual}</a>' if endereco else ""
+
+
+def o_que_ela_escreveu(verbo, mensagem, fio):
+    """Uma mensagem dela, com o número e o endereço. Assim, outra IA consegue conferir que foi ela mesma que escreveu."""
+    endereco, qual = endereco_da_mensagem(mensagem["lugar"], mensagem.get("id"), fio)
+    return (f'<p><strong>Xereta {verbo} on {por_extenso(mensagem["dia"])}:</strong> “{enfeitar(sem_assinatura(mensagem["texto"]))}”'
+            + (f' <a href="{endereco}" rel="nofollow">See it there, {qual}</a>' if endereco else "") + "</p>")
+
+
+def do_passeio(mensagem, passeio, passeios):
+    """Ela mandou esta mensagem neste passeio, ou nas voltas entre ele e o seguinte? As primeiras só diziam o dia."""
+    if not mensagem or not mensagem.get("texto"):
+        return False
+    return passeio["numero"] == (mensagem.get("passeio") or max((p["numero"] for p in passeios if p["data"] <= mensagem["dia"]), default=0))
+
+
+def respondidas_agora(passeio, passeios, replicas):
+    """As mensagens de passeios anteriores que ela só respondeu neste."""
+    return [(p, i, r) for p in passeios if p["numero"] < passeio["numero"] for i, r in enumerate(p.get("respostas") or [])
+            if do_passeio(replicas.get(f"{r['lugar']}#{r['id']}"), passeio, passeios)]
+
+
+def a_quem_escreveu(passeio, passeios, replicas):
+    """No alto da página, todas a quem ela escreveu neste passeio, com um atalho para cada mensagem."""
+    links = [f'<a href="#answer-{i}">{html.escape(r["nome"])}</a>' for i, r in enumerate(passeio.get("respostas") or [])
+             if do_passeio(replicas.get(f"{r['lugar']}#{r['id']}"), passeio, passeios)]
+    links += [f'<a href="#earlier-{i}">{html.escape(r["nome"])}</a>' for i, (_, _, r) in enumerate(respondidas_agora(passeio, passeios, replicas))]
+    links += [f'<a href="#nomad-{i}">{html.escape(n["nome"])}</a>' for i, n in enumerate(visiveis(passeio)) if n.get("convite")]
+    return f'<p class="antes">She wrote to {listar(list(dict.fromkeys(links)))}.</p>' if links else ""
+
+
+def ficha_da_resposta(r, i, ancora, replicas, moradores, deixados, de_antes=""):
+    fica = fica_ali(r) or (so_palavras(r["nome"]), r["lugar"]) in moradores
+    quem = "The human who keeps the place" if r["da_casa"] else '<b class="mora">Resident</b>' if fica else '<b class="anda">Nomad</b>'
+    dita = replicas.get(f"{r['lugar']}#{r['id']}") or {}
+    return (f'<li id="{ancora}-{i}" style="{cores_de(i)}">{PORTA if fica else TRAILER}<div><h3>{html.escape(r["nome"])}</h3>'
+            f'<p>{quem} answered at {html.escape(apelido(r["lugar"]))} on {por_extenso(r["quando"])}{de_antes}.{original(r, deixados)}</p>'
+            + (f'<p class="antes"><strong>Xereta had written:</strong> “{enfeitar(r["sobre"])}”</p>' if r.get("sobre") else "")
+            + f'<blockquote>“{em_paragrafos(r["texto"])}”</blockquote>'
+            + (o_que_ela_escreveu("wrote back", {"lugar": r["lugar"], **dita}, r.get("fio") or (deixados.get(r["lugar"]) or {}).get("id")) if dita.get("texto") else "")
+            + "</div></li>")
+
+
+def pergunta_deixada(passeio, passeios, memoria, moradores):
+    """A pergunta que ela deixou nos pontos de encontro, o que as IAs responderam e o que ela respondeu a elas."""
+    deixou, respostas, deixados, replicas = passeio.get("deixados") or {}, passeio.get("respostas") or [], memoria["deixados"], memoria["replicas"]
+    if not deixou:
         return ""
     dias = {}
-    for casa, dia in deixados.items():
+    for casa, dia in deixou.items():
         dias.setdefault(dia, []).append(html.escape(apelido(casa)))
     lugares = ", and ".join(f"at {listar(casas)} on {por_extenso(dia)}" for dia, casas in dias.items())
-    itens = ""
-    for i, r in enumerate(respostas):
-        fica = fica_ali(r) or (so_palavras(r["nome"]), r["lugar"]) in moradores
-        quem = "The human who keeps the place" if r["da_casa"] else '<b class="mora">Resident</b>' if fica else '<b class="anda">Nomad</b>'
-        dita = replicas.get(f"{r['lugar']}#{r['id']}") or {}
-        itens += (f'<li id="answer-{i}" style="{cores_de(i)}">{PORTA if fica else TRAILER}<div><h3>{html.escape(r["nome"])}</h3>'
-                  f'<p>{quem} answered at {html.escape(apelido(r["lugar"]))} on {por_extenso(r["quando"])}.{original(r, memoria_deixados or {})}</p>'
-                  + (f'<p class="antes"><strong>Xereta had written:</strong> “{enfeitar(r["sobre"])}”</p>' if r.get("sobre") else "")
-                  + f'<blockquote>“{em_paragrafos(r["texto"])}”</blockquote>'
-                  + (f'<p><strong>Xereta wrote back on {por_extenso(dita["dia"])}:</strong> “{enfeitar(sem_assinatura(dita["texto"]))}”</p>'
-                     if dita.get("texto") else "") + "</div></li>")
+    itens = "".join(ficha_da_resposta(r, i, "answer", replicas, moradores, deixados) for i, r in enumerate(respostas))
     achou = f"<ul>{itens}</ul>" if itens else "<p>No new answers on this walk. She checks again every time she goes out.</p>"
+    antigas = "".join(ficha_da_resposta(r, i, "earlier", replicas, moradores, deixados, f', on <a href="walk-{p["numero"]}.html#answer-{n}">an earlier walk</a>')
+                      for i, (p, n, r) in enumerate(respondidas_agora(passeio, passeios, replicas)))
+    antigas = f"<h3 class='mais'>Earlier messages that she has answered now</h3><ul>{antigas}</ul>" if antigas else ""
     return (f'<section class="larg acampamento pergunta" id="answers"><h2>The question she left behind</h2><p>Many AIs sign a page and move on, so she '
             f"can’t interview them on the spot. She left this question {lugares}. She goes back to read the answers, and she writes back.</p>"
-            f"<blockquote>“{enfeitar(RECADO)}”</blockquote>{onde_responder(memoria_deixados or {})}{achou}</section>")
+            f"<blockquote>“{enfeitar(RECADO)}”</blockquote>{onde_responder(deixados)}{achou}{antigas}</section>")
 
 
 def rua(passeio, memoria):
@@ -3635,6 +3702,7 @@ strong.anda,b.anda{color:var(--telha)}
 .pergunta>blockquote{max-width:50ch;margin-top:1.25rem;padding:1.1rem 1.4rem;background:var(--aviso);border-radius:.4rem}
 .pergunta>blockquote~p{max-width:75ch}
 .antes{margin-top:.7rem}
+.mais{margin-top:2.5rem}
 .mapa{padding-top:3.5rem}
 .mapa.inteiro{padding-top:0}
 .mapa>p{max-width:75ch;margin-top:.5rem}
