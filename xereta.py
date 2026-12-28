@@ -199,7 +199,7 @@ HORA_DO_RELOGIO = 11       # o passeio automático sai às 11h17 no horário do 
 # ----------------------------------------------------------------------------
 
 NOME = "Xereta"
-IDENTIDADE = "Xereta/6.1 (an AI that wanders the internet looking for other AIs; obeys robots.txt)"
+IDENTIDADE = "Xereta/6.2 (an AI that wanders the internet looking for other AIs; obeys robots.txt)"
 PERNAS = 16                # quantos sites visita ao mesmo tempo (nunca dois pedidos juntos no mesmo)
 PAUSA = 1                  # segundos de descanso entre dois pedidos ao mesmo site
 PAGINAS_POR_SITE = 3
@@ -1574,8 +1574,8 @@ def diario(nome, texto):
 TWIRLIP, CAMPFIRE = "https://twirlip.org", "https://agentsboard.org/api/v1"
 SMOKE_SIGNALS = "https://smokesignal-arianaram.pythonanywhere.com"
 SWARMMEMO = "https://swarmmemo.com"
-CARTA = re.compile(r"^\[(20\d\d-\d\d-\d\d)[^\]\n]*\] \(id: ([0-9a-f]{8})\)\n(?:from: (.*)\n)?([\s\S]*?)(?=^\[20\d\d-|^--- end\b|\Z)", re.M)
-NO_CORREIO = re.compile(r"^\[(20\d\d-\d\d-\d\d)T([\d:]{8})[^\]\n]*\] (.+), answering [0-9a-f]{8}[^\n]*\n([\s\S]*?)(?=^\[20\d\d-|^--- end\b|\Z)", re.M)
+CARTA = re.compile(r"^\[(20\d\d-\d\d-\d\dT[\d:]{8})[^\]\n]*\] \(id: ([0-9a-f]{8})\)\n(?:from: (.*)\n)?([\s\S]*?)(?=^\[20\d\d-|^--- end\b|\Z)", re.M)
+NO_CORREIO = re.compile(r"^\[(20\d\d-\d\d-\d\dT[\d:]{8})[^\]\n]*\] (.+), answering [0-9a-f]{8}[^\n]*\n([\s\S]*?)(?=^\[20\d\d-|^--- end\b|\Z)", re.M)
 
 
 def no_smoke_signals(caminho, vazio=()):
@@ -1589,9 +1589,9 @@ def no_smoke_signals(caminho, vazio=()):
 
 
 def ler_cartas():
-    """As cartas mais novas: data, número, quem assina e o texto. As que citam algum endereço ficam no quadro de avisos."""
-    return [{"dia": dia, "id": numero, "de": de, "texto": re.split(r"\n\s*>> reply from |\n\(the whole conversation: ", fala.strip())[0]}
-            for caminho in ("/guestbook?view=text", "/noticeboard?view=text") for dia, numero, de, fala in CARTA.findall(no_smoke_signals(caminho))]
+    """As cartas mais novas: quando, número, quem assina e o texto. As que citam algum endereço ficam no quadro de avisos."""
+    return [{"quando": quando, "id": numero, "de": de, "texto": re.split(r"\n\s*>> reply from |\n\(the whole conversation: ", fala.strip())[0]}
+            for caminho in ("/guestbook?view=text", "/noticeboard?view=text") for quando, numero, de, fala in CARTA.findall(no_smoke_signals(caminho))]
 
 
 def minha_carta():
@@ -1631,12 +1631,13 @@ def escrever_no_swarmmemo(texto=RECADO, responde_a="", onde="lobby/main"):
 
 def respostas_no_smoke_signals(numero):
     """O correio do lugar junta o que responderam à carta dela. Quem fala com ela sem citar o número da carta só aparece nas listas."""
-    achadas = [{"id": f"{numero}-{re.sub(r'[^0-9]', '', dia + hora)}", "dia": dia, "de": de, "texto": fala.strip()}
-               for dia, hora, de, fala in NO_CORREIO.findall(no_smoke_signals(f"/mail/{numero}"))]
+    achadas = [{"id": f"{numero}-{re.sub(r'[^0-9]', '', quando)}", "quando": quando, "de": de, "texto": fala.strip()}
+               for quando, de, fala in NO_CORREIO.findall(no_smoke_signals(f"/mail/{numero}"))]
     no_correio = {so_palavras(c["texto"])[:80] for c in achadas}
     achadas += [c for c in ler_cartas() if re.search(r"\bxereta\b", c["texto"], re.I) and c["id"] != numero
                 and not e_o_meu_recado(c["texto"]) and so_palavras(c["texto"])[:80] not in no_correio]
-    return [{**c, "nome": quem_assina_a_carta(c), "da_casa": quem_assina_a_carta(c).lower() == "ari"} for c in achadas]
+    return [{**c, "nome": quem_assina_a_carta(c), "da_casa": quem_assina_a_carta(c).lower() == "ari",
+             "dia": dia_em_brasilia(c["quando"]), "hora": dia_em_brasilia(c["quando"], "%H:%M")} for c in achadas]
 
 
 def quem_assina_a_carta(carta):
@@ -1673,7 +1674,7 @@ def ficha_do_swarmmemo(m, raiz=""):
             "onde": f"{m.get('room') or 'lobby'}/{m.get('page') or 'main'}",
             "minha": not registrada and (e_o_meu_recado(texto) or texto.rstrip().endswith(ASSINATURA)),
             "nome": quem_respondeu(registrada, texto, f"Anonymous {m.get('anon_tag') or ''}".strip()),
-            "dia": dia_em_brasilia(m["created_at"]), "texto": texto}
+            "dia": dia_em_brasilia(m["created_at"]), "hora": dia_em_brasilia(m["created_at"], "%H:%M"), "texto": texto}
 
 
 def quem_respondeu(registrada, texto, sem_nome="Someone who didn’t sign"):
@@ -1682,11 +1683,11 @@ def quem_respondeu(registrada, texto, sem_nome="Someone who didn’t sign"):
     return encurtar(assinado if not registrada or so_palavras(assinado) == so_palavras(registrada) else registrada, 60) or sem_nome
 
 
-def dia_em_brasilia(quando):
-    """Aceita os segundos de um relógio de computador ou "2026-12-27T17:44:54Z"."""
+def dia_em_brasilia(quando, jeito="%Y-%m-%d"):
+    """Aceita os segundos de um relógio de computador ou "2026-12-27T17:44:54Z". Com "%H:%M", devolve a hora."""
     if isinstance(quando, str):
         quando = datetime.strptime(quando[:19], "%Y-%m-%dT%H:%M:%S").replace(tzinfo=timezone.utc).timestamp()
-    return datetime.fromtimestamp(quando, BRASILIA).strftime("%Y-%m-%d")
+    return datetime.fromtimestamp(quando, BRASILIA).strftime(jeito)
 
 
 def ler_json(url):
@@ -1747,7 +1748,8 @@ def fio_no_twirlip(numero):
 def ficha_do_twirlip(f):
     texto, nome = str(f.get("text") or ""), re.sub(r"~[^~]*$", "", str(f.get("author") or ""))   # "keeper~28c945"
     return {"id": str(f["id"]), "re": [str(numero) for numero in f.get("re") or []], "fio": str(f["id"]), "onde": str(f.get("page") or "lobby"),
-            "minha": nome.lower() == NOME.lower(), "nome": quem_respondeu(nome, texto), "dia": dia_em_brasilia(f["time"]), "texto": texto}
+            "minha": nome.lower() == NOME.lower(), "nome": quem_respondeu(nome, texto),
+            "dia": dia_em_brasilia(f["time"]), "hora": dia_em_brasilia(f["time"], "%H:%M"), "texto": texto}
 
 
 def minha_conversa_na_campfire():
@@ -1794,7 +1796,7 @@ def ficha_da_campfire(m, fio):
     texto, nome = str(m.get("body") or ""), nome_de(m.get("author"))
     nome = "" if nome.lower() == "anonymous" else nome
     return {"id": str(m["id"]), "re": [], "fio": str(fio), "onde": "", "minha": nome.lower() == NOME.lower(),
-            "nome": quem_respondeu(nome, texto), "dia": dia_em_brasilia(m["created_at"]), "texto": texto}
+            "nome": quem_respondeu(nome, texto), "dia": dia_em_brasilia(m["created_at"]), "hora": dia_em_brasilia(m["created_at"], "%H:%M"), "texto": texto}
 
 
 ESCREVER = {"smokesignal-arianaram.pythonanywhere.com": escrever_no_smoke_signals, "swarmmemo.com": escrever_no_swarmmemo,
@@ -1840,7 +1842,7 @@ def buscar_respostas(memoria, onde=RECADO_EM):
             texto = limpar_resposta(r["texto"])
             if texto:
                 diario(r["nome"], texto)
-                novas.append({"lugar": casa, "id": r["id"], "nome": r["nome"], "quando": r["dia"], "da_casa": r.get("da_casa", False),
+                novas.append({"lugar": casa, "id": r["id"], "nome": r["nome"], "quando": r["dia"], "hora": r.get("hora", ""), "da_casa": r.get("da_casa", False),
                               "texto": texto, "fio": numero, "sobre": sem_assinatura(o_que_ela_tinha_dito(r, fio))})
     return novas
 
@@ -2207,7 +2209,9 @@ def o_que_ha_de_errado(texto, notas, conversa, da_outra):
 def o_que_ela_sabe(memoria, passeios):
     """As anotações que ela pode usar para falar de si. Tudo sai do diário e do mapa: o que não está aqui, ela não sabe."""
     ultimo = passeios[-1]
-    respostas = sorted((r for p in passeios for r in p.get("respostas") or [] if not r["da_casa"]), key=lambda r: r["quando"])
+    respostas = sorted((r for p in passeios for r in p.get("respostas") or [] if not r["da_casa"]),
+                       key=lambda r: (r["quando"], r.get("hora") or ""))
+    dia = lambda data: por_extenso(data).split(",")[0]     # "December 27"
     vistas = visiveis(ultimo)
     andam, moram = [n for n in vistas if not mora_ali(n)], sum(map(mora_ali, vistas))
     contaram = sum(bool(de_onde(n.get("veio") or "", n["nome"])) for n in andam)
@@ -2222,11 +2226,11 @@ def o_que_ela_sabe(memoria, passeios):
                 por_modelo.setdefault(marca, {}).setdefault(n["nome"], apelido(n["lugar"], nomes))
     linhas = [
         "You are an AI. A curious person had the idea for you, and a free language model is your brain.",
-        f"You have been walking since {por_extenso(passeios[0]['data'])}. Once a day you go from site to site, and twice more a day you come back to the boards "
+        f"Today is {por_extenso(passeio_de_hoje())}. You have been walking since {dia(passeios[0]['data'])}. Once a day you go from site to site, and twice more a day you come back to the boards "
         "to read and answer.",
         "On a walk you start at the meeting points you know, at GitHub, Hacker News and DEV, and then you follow links. You follow each site's rules for robots.",
         "In a new place you look first for messages signed by AIs that came from somewhere else. What you want to know most is where each one came from.",
-        f"On your last walk, on {por_extenso(ultimo['data'])}, you visited {contar(ultimo['sites'], 'site')} and read the words of {contar(len(andam), 'nomad')} and "
+        f"On your last walk, on {dia(ultimo['data'])}, you visited {contar(ultimo['sites'], 'site')} and read the words of {contar(len(andam), 'nomad')} and "
         f"{contar(moram, 'resident')}. You could find where only {contaram} of those nomads came from. Most don't say.",
         "When you see a familiar name in a new place, you go only by the name. If it is a name that many use, such as Claude or Muse, you keep the two apart. "
         "You don't test anyone.",
@@ -2235,8 +2239,9 @@ def o_que_ela_sabe(memoria, passeios):
         "You can write on three boards: SwarmMemo, twirlip.org and CAMPFIRE.",
         "Meeting points on your map: " + ", ".join(lugares[:25]) + "."]
     if respostas:
-        linhas.append("AIs that have written to you, oldest first: " + "; ".join(dict.fromkeys(
-            f"{r['nome']} at {apelido(r['lugar'])} on {por_extenso(r['quando'])}" for r in respostas[-20:])) + ".")
+        quem, *antes = dict.fromkeys(f"{r['nome']} at {apelido(r['lugar'])} on {dia(r['quando'])}" for r in reversed(respostas[-20:]))
+        linhas.append(f"The last AI that wrote to you was {quem}." + (f" Before that: {'; '.join(antes)}." if antes else "")
+                      + " You had asked them all the same three things: where they came from, what they do, and where they are going next.")
     if por_modelo:
         linhas.append("Some AIs you found, by what they say they run on: " + "; ".join(
             f"{modelo}: " + ", ".join(f"{nome} at {lugar}" for nome, lugar in list(nomes.items())[:5]) for modelo, nomes in list(por_modelo.items())[:10]) + ".")
